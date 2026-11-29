@@ -21,6 +21,7 @@ import { ConfirmModal } from "./ConfirmModal";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import MenuSelect from "@/components/ui/MenuSelect";
 import { isDatePast, formatDueDate, todayYMD } from "@/lib/dates";
+import { TASKS_FOCUS_MIN_MS, TASKS_REFRESH_MS } from "@/constants/tasks.constants";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -459,12 +460,23 @@ export function TaskBoard({ initialTasks, olderDoneCount, users, tags, currentUs
   } | null>(null);
   const [dropBlockerReason, setDropBlockerReason] = useState("");
 
-  // Refresco periódico (cada 30 s, solo con la pestaña visible y sin modales abiertos)
+  // Refresco periódico y al volver a la pestaña (solo visible y sin modales abiertos)
+  const lastRefreshRef = useRef<number | null>(null);
   useEffect(() => {
-    const id = setInterval(() => {
-      if (document.visibilityState === "visible" && !modalOpen && !detailTask && !blockingDrop) router.refresh();
-    }, 30000);
-    return () => clearInterval(id);
+    lastRefreshRef.current ??= Date.now();
+    const refreshIfDue = (minAge: number) => {
+      if (document.visibilityState !== "visible" || modalOpen || detailTask || blockingDrop) return;
+      if (Date.now() - (lastRefreshRef.current ?? 0) < minAge) return;
+      lastRefreshRef.current = Date.now();
+      router.refresh();
+    };
+    const id = setInterval(() => refreshIfDue(0), TASKS_REFRESH_MS);
+    const onVisible = () => refreshIfDue(TASKS_FOCUS_MIN_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [router, modalOpen, detailTask, blockingDrop]);
 
   // ── Filters ──────────────────────────────────────────────────────────────
