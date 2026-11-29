@@ -21,7 +21,10 @@ export const DASHBOARD_RANGE_LABELS: Record<DashboardRange, string> = {
 };
 
 export const DASHBOARD_DEFAULT_RANGE: DashboardRange = "30d";
-export const DASHBOARD_REFRESH_MS = 60_000;
+/** Cada refresco gasta CPU del plan de Vercel: no bajar sin revisar el consumo. */
+export const DASHBOARD_REFRESH_MS = 5 * 60_000;
+/** Al volver a la pestaña solo se vuelve a pedir si el dato ya tiene al menos esta edad. */
+export const DASHBOARD_FOCUS_STALE_MS = 60_000;
 
 /** Texto de comparación según el periodo elegido. */
 export const COMPARISON_LABEL: Record<DashboardRange, string> = {

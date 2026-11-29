@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getDashboardOverview, getDashboardStats } from "@/server/actions/dashboard.actions";
-import { DASHBOARD_DEFAULT_RANGE, DASHBOARD_REFRESH_MS } from "@/constants/dashboard.constants";
+import { DASHBOARD_DEFAULT_RANGE, DASHBOARD_FOCUS_STALE_MS, DASHBOARD_REFRESH_MS } from "@/constants/dashboard.constants";
 import type { DashboardRange } from "@/types/dashboard";
 
 /**
@@ -31,6 +31,8 @@ export function useDashboardData() {
     },
     placeholderData: keepPreviousData,
     refetchInterval: DASHBOARD_REFRESH_MS,
+    staleTime: DASHBOARD_FOCUS_STALE_MS,
+    refetchOnWindowFocus: true,
   });
 
   return { range, setRange, stats, overview };
