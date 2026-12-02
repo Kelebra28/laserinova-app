@@ -15,6 +15,7 @@ import { executeChalanEstimate } from '@/lib/agents/chalan';
 import { sendPushToAdmins } from '@/lib/push';
 import { generateQuotePDF } from '@/lib/pdf';
 import { resolveProductUnitPrice, modelCostKey } from '@/lib/calculations';
+import { productSpecs, productSpecsLines } from '@/lib/product-specs';
 import { getProductPricingGlobals, getModelMaxCostMap } from '@/lib/product-pricing';
 
 const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN;
@@ -980,7 +981,7 @@ async function runAIAgentResponse(contactId: string) {
           nombre_cliente: { type: SchemaType.STRING, description: 'Nombre que el cliente te dijo (Opcional: déjalo vacío si no lo dio; el sistema usa su nombre de WhatsApp)' },
           correo_cliente: { type: SchemaType.STRING, description: 'Correo electrónico del cliente (Opcional, puede venir vacío)' },
           tipo_concepto: { type: SchemaType.STRING, description: 'Si el proyecto es un producto del catálogo (ej. Termos, libretas) manda "REVENTA". Si es material suelto manda "CORTE" o "GRABADO".' },
-          descripcion_concepto: { type: SchemaType.STRING, description: 'Descripción detallada del concepto (ej. "Termo Space de 550ml con grabado láser")' },
+          descripcion_concepto: { type: SchemaType.STRING, description: 'Detalle que verá el cliente en su cotización, con lenguaje sofisticado y comercial: habla de "personalización" y "acabado", no de "grabado de logo" (ej. "Termo Space de acero inoxidable de 550 ml con personalización láser de su logotipo"). Incluye producto, material, medidas si los conoces y tipo de personalización.' },
         },
         required: ['project_name', 'material', 'ancho_cm', 'alto_cm', 'cantidad', 'tipo_concepto', 'descripcion_concepto'],
       }
@@ -1314,7 +1315,7 @@ async function runAIAgentResponse(contactId: string) {
             take: 3,
             skip: skip,
             distinct: ['model'],
-            select: { name: true, model: true, sku: true, unitPrice: true, unitCost: true, provider: true, color: true, image: true, images: true }
+            select: { name: true, model: true, sku: true, unitPrice: true, unitCost: true, provider: true, color: true, image: true, images: true, material: true, measurements: true }
           });
           const pricingGlobals = await getProductPricingGlobals();
           const modelMaxCosts = await getModelMaxCostMap();
@@ -1339,9 +1340,10 @@ async function runAIAgentResponse(contactId: string) {
                       productos: foundProducts.map(p => ({
                         nombre: p.name,
                         precio_desde_mxn: Number(resolveProductUnitPrice(p, 1, pricingGlobals, modelMaxCosts[modelCostKey(p)]).unitPrice.toFixed(2)),
+                        ...productSpecs(p),
                       })),
                       link_tienda: storeUrl,
-                      instruccion: `NO se mandó ninguna foto. Responde con UN SOLO mensaje corto: dile que ahí puede ver todos los productos, fotos y colores en ${storeUrl} y pregúntale cuál le interesa. Puedes mencionar uno o dos nombres con su precio si ayuda, sin listar todo.`,
+                      instruccion: `NO se mandó ninguna foto. Responde con UN SOLO mensaje corto: dile que ahí puede ver todos los productos, fotos y colores en ${storeUrl} y pregúntale cuál le interesa. Menciona uno o dos productos, sin listar todo, y de cada uno di nombre, precio, material y medidas tal como vienen aquí; si alguno viene vacío (null), omítelo y no lo inventes.`,
                     }
                   : { mensaje: `No se encontraron productos con ese término. Dale el link de la tienda ${storeUrl} para que explore, o pregúntale qué otro producto tiene en mente.` },
               }
@@ -1369,7 +1371,7 @@ async function runAIAgentResponse(contactId: string) {
             ? await prisma.product.findMany({
                 where: { active: true, AND: tokens.map((t: string) => ({ name: { contains: t } })) },
                 take: 40,
-                select: { name: true, color: true, stockQuantity: true, unitPrice: true, unitCost: true, model: true, provider: true, image: true },
+                select: { name: true, color: true, stockQuantity: true, unitPrice: true, unitCost: true, model: true, provider: true, image: true, material: true, measurements: true },
               })
             : [];
           const pricingGlobals = await getProductPricingGlobals();
@@ -1389,7 +1391,11 @@ async function runAIAgentResponse(contactId: string) {
                 : match.image;
               if (photoUrl) {
                 const baseName = match.name.replace(new RegExp(match.color!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), '').trim();
-                const caption = `🔥 ${baseName || match.name} · ${colorLabel}\n💰 Precio: $${resolveProductUnitPrice(match, 1, pricingGlobals, modelMaxCosts[modelCostKey(match)]).unitPrice.toFixed(2)} MXN`;
+                const caption = [
+                  `🔥 ${baseName || match.name} · ${colorLabel}`,
+                  ...productSpecsLines(match),
+                  `💰 Precio: $${resolveProductUnitPrice(match, 1, pricingGlobals, modelMaxCosts[modelCostKey(match)]).unitPrice.toFixed(2)} MXN`,
+                ].join('\n');
                 let photoMessageId = `bot_img_${Date.now()}_${Math.random().toString(36).substring(7)}`;
                 try {
                   if (!contact.name?.includes("Simulador")) {
@@ -1428,6 +1434,8 @@ async function runAIAgentResponse(contactId: string) {
                 response: variants.length > 0
                   ? {
                       producto_consultado: args.producto,
+                      // La búsqueda puede traer varios modelos: material y medidas van por modelo.
+                      fichas: Array.from(new Map(variants.map(v => [v.model || v.name, { nombre: v.name, ...productSpecs(v) }])).values()).slice(0, 5),
                       colores: Array.from(byColor.values()).map(c => ({
                         color: c.color,
                         disponible: c.stock > 0 ? `Sí (${c.stock} pzas en stock)` : 'Sin stock por ahora, se puede consultar con proveedor',
@@ -1436,7 +1444,7 @@ async function runAIAgentResponse(contactId: string) {
                       foto_enviada: fotoColorEnviada ? `Sí, ya se le mandó por WhatsApp la foto del color ${fotoColorEnviada}.` : 'No se mandó foto.',
                       instruccion: fotoColorEnviada
                         ? 'Dile en una frase corta que ahí va la foto de ese color y pregúntale cuántas piezas necesita. No listes todos los colores.'
-                        : 'Dile al cliente los colores disponibles de forma breve y pregúntale cuál prefiere. Si pidió ver un color y no se mandó foto, dile que se la compartes en un momento.',
+                        : 'Dile al cliente el material y las medidas del producto (de "fichas"; omite lo que venga null) y los colores disponibles de forma breve, y pregúntale cuál prefiere. Si pidió ver un color y no se mandó foto, dile que se la compartes en un momento.',
                     }
                   : { mensaje: 'No encontré ese producto en el catálogo. Pídele al cliente que lo describa de otra forma.' },
               },
