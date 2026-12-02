@@ -278,3 +278,54 @@ _Para responder, busca este cliente en el CRM o comunícate con él directamente
     pricing,
   };
 }
+
+/**
+ * Recalcula el precio de un trabajo ya estimado con otra cantidad, sin volver a llamar al modelo:
+ * mismo material y mismo tiempo de máquina por pieza que la estimación original, así el precio
+ * por pieza solo cambia por la fórmula del CRM y no por una nueva estimación.
+ * Devuelve null si no se puede calcular con confianza (el llamador avisa al equipo).
+ */
+export async function repriceChalanEstimate(p: {
+  materialName: string;
+  tipo: string;
+  widthCm: number;
+  heightCm: number;
+  timeMinPerPiece: number;
+  quantity: number;
+}): Promise<ChalanPricing | null> {
+  if ((p.tipo !== "CORTE" && p.tipo !== "GRABADO") || !(p.timeMinPerPiece > 0) || !(p.quantity > 0) || !(p.widthCm > 0) || !(p.heightCm > 0)) return null;
+  const [materials, costConfigs] = await Promise.all([
+    prisma.material.findMany(),
+    prisma.costConfiguration.findMany({ where: { active: true } }),
+  ]);
+  const material = materials.find((m) => m.name.trim() === p.materialName.trim());
+  if (!material) return null;
+  const globals = buildGlobals(costConfigs);
+  const r = calculateConcept({
+    type: p.tipo,
+    quantity: p.quantity,
+    material: {
+      length: material.length,
+      width: material.width,
+      sheetPrice: material.sheetPrice,
+      guardPercentage: material.guardPercentage,
+      pricePerCm2: material.pricePerCm2,
+    },
+    partWidth: p.widthCm,
+    partHeight: p.heightCm,
+    timeMin: p.timeMinPerPiece,
+  }, globals);
+  if (r.materialCost === 0 || !(r.suggestedPrice > 0)) return null;
+  return {
+    materialName: material.name.trim(),
+    tipo: p.tipo,
+    quantity: p.quantity,
+    widthCm: p.widthCm,
+    heightCm: p.heightCm,
+    timeMinPerPiece: p.timeMinPerPiece,
+    subtotal: r.suggestedPrice,
+    realCost: r.realCost,
+    marginPct: globals.margen_default,
+    ivaPct: globals.porcentaje_iva,
+  };
+}

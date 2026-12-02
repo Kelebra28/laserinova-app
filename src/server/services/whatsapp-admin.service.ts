@@ -314,6 +314,23 @@ async function getAdminContacts() {
   return prisma.whatsAppContact.findMany({ where: { OR: tails.map(t => ({ phone: { endsWith: t } })) } });
 }
 
+/** Deja `newQuoteId` como la siguiente "Opción N" del grupo de versiones de `originalId` (mismo esquema que duplicar versión en el CRM). */
+async function attachAsVersion(newQuoteId: string, originalId: string, fallbackFolio: string): Promise<string> {
+  const original = await prisma.quote.findUnique({ where: { id: originalId }, select: { id: true, folio: true, versionGroupId: true } });
+  if (!original) return fallbackFolio;
+  const groupId = original.versionGroupId || original.id;
+  if (!original.versionGroupId) await prisma.quote.update({ where: { id: original.id }, data: { versionGroupId: groupId, versionName: 'Opción 1' } });
+  const next = (await prisma.quote.count({ where: { versionGroupId: groupId } })) + 1;
+  const folio = `${original.folio.split('-OP')[0]}-OP${next}`;
+  try {
+    await prisma.quote.update({ where: { id: newQuoteId }, data: { folio, versionGroupId: groupId, versionName: `Opción ${next}` } });
+    return folio;
+  } catch (e) {
+    console.error('No se pudo registrar el borrador como versión:', e);
+    return fallbackFolio;
+  }
+}
+
 /**
  * Borrador automático: el bot de clientes ya tiene los datos y el Chalán calculó un precio
  * confiable. Se crea la cotización como borrador y se manda el resumen a los administradores,
@@ -328,6 +345,8 @@ export async function proposeAutoDraft(params: {
   pricing: ChalanPricing;
   chatLink: string;
   chatPath: string;
+  /** Si viene, el borrador se guarda como otra opción de esa cotización (no descarta ni reemplaza la original). */
+  versionOfQuoteId?: string;
 }) {
   const { contact, pricing } = params;
   const qty = Math.max(1, Math.round(pricing.quantity));
@@ -344,7 +363,7 @@ export async function proposeAutoDraft(params: {
   const conceptDescription = detail ? `${detail} (${work})` : work;
 
   const admins = await getAdminContacts();
-  for (const a of admins) await discardPendingFor(a.id, contact.id);
+  if (!params.versionOfQuoteId) for (const a of admins) await discardPendingFor(a.id, contact.id);
 
   const userId = await getBillingUserId();
   const quoteId = await createQuickQuoteService(userId, {
@@ -362,6 +381,7 @@ export async function proposeAutoDraft(params: {
     data: { contactId: contact.id, status: 'DRAFT' },
     select: { folio: true },
   });
+  if (params.versionOfQuoteId) quote.folio = await attachAsVersion(quoteId, params.versionOfQuoteId, quote.folio);
 
   // Borrador parcial (sin archivo): NO queda pendiente de AUTORIZAR, para que no se mande al cliente
   // una cotización sin corte/grabado. El administrador la completa desde el CRM cuando llegue el archivo.

@@ -16,6 +16,7 @@ import { sendPushToAdmins } from '@/lib/push';
 import { generateQuotePDF } from '@/lib/pdf';
 import { resolveProductUnitPrice, modelCostKey } from '@/lib/calculations';
 import { productSpecs, productSpecsLines } from '@/lib/product-specs';
+import { proposeQuantityChange } from './quote-quantity.service';
 import { getProductPricingGlobals, getModelMaxCostMap } from '@/lib/product-pricing';
 
 const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN;
@@ -1020,6 +1021,16 @@ async function runAIAgentResponse(contactId: string) {
       }
     };
 
+    const cambiar_cantidad_cotizacion: FunctionDeclaration = {
+      name: 'cambiar_cantidad_cotizacion',
+      description: 'Úsala cuando el cliente ya tiene una cotización hecha y pide CAMBIAR SOLO LA CANTIDAD de piezas (ej. "mejor 40 en vez de 20", "¿y si fueran 50?", "hazla de 30"). Recalcula el mismo trabajo con la cantidad nueva y la deja como otra opción de su cotización para que el equipo la autorice; la cotización anterior no se toca. NO la uses para cambiar material, medidas, diseño ni otro producto (eso va a avisar_duda_al_equipo), ni si todavía no hay cotización solicitada.',
+      parameters: {
+        type: SchemaType.OBJECT,
+        properties: { cantidad_nueva: { type: SchemaType.INTEGER, description: 'Cantidad total de piezas que pide el cliente' } },
+        required: ['cantidad_nueva'],
+      }
+    };
+
     const buscar_productos_en_catalogo: FunctionDeclaration = {
       name: 'buscar_productos_en_catalogo',
       description: 'Busca productos reales en la base de datos (catálogo) para ofrecerle opciones al cliente. Úsalo cuando el cliente pregunte qué tipos de termos, tazas, libretas u otros artículos promocionales tienes.',
@@ -1076,7 +1087,7 @@ async function runAIAgentResponse(contactId: string) {
     const model = genAI.getGenerativeModel({ 
       model: "gemini-3.5-flash",
       systemInstruction,
-      tools: [{ functionDeclarations: [notificar_solicitud_cotizacion, transferir_a_humano, avisar_duda_al_equipo, sugerir_cambio_cotizacion, buscar_productos_en_catalogo, consultar_colores_producto] }]
+      tools: [{ functionDeclarations: [notificar_solicitud_cotizacion, transferir_a_humano, avisar_duda_al_equipo, sugerir_cambio_cotizacion, cambiar_cantidad_cotizacion, buscar_productos_en_catalogo, consultar_colores_producto] }]
     });
 
 
@@ -1544,6 +1555,46 @@ async function runAIAgentResponse(contactId: string) {
           } catch (e) {
             console.error('Error redactando respuesta de sugerencia de cotización:', e);
             responseText = decision === 'ACCEPT' ? 'Perfecto, lo confirmo con el equipo y te avisamos los siguientes pasos por aquí.' : 'Gracias por avisarnos. Si más adelante lo necesitas, aquí estamos.';
+          }
+        } else if (call.name === 'cambiar_cantidad_cotizacion') {
+          const args = call.args as any;
+          const newQty = Math.round(Number(args.cantidad_nueva));
+          let feedback: Record<string, unknown>;
+          try {
+            const change = await proposeQuantityChange({
+              contact,
+              newQuantity: newQty,
+              chatLink: conversationLink(contact.id),
+              chatPath: conversationPath(contact.id),
+            });
+            if (change.ok) {
+              feedback = {
+                registrado: true,
+                instruccion: `Dile en una o dos frases cortas que ya pasaste al equipo el cambio a ${change.quantity} piezas para que revisen esa opción, que la cotización anterior sigue igual, y que en cuanto esté lista se la compartes por este chat. El único plazo que puedes mencionar es que normalmente tardan de 1 a 2 días hábiles; NUNCA digas "pronto", "en un momento" ni una hora. NO des precios ni cifras.`,
+              };
+            } else {
+              await escalateDoubt(`El cliente pide cambiar su cotización a ${newQty} piezas (${change.detail}). Hay que revisarla a mano.`);
+              feedback = {
+                registrado: false,
+                instruccion: 'Dile en una frase corta que ya avisaste al equipo del cambio de cantidad para que lo revisen. NO prometas que alguien le escribirá ni en cuánto tiempo, NO des precios ni cifras.',
+              };
+            }
+          } catch (e) {
+            console.error('Error armando el cambio de cantidad de la cotización:', e);
+            await escalateDoubt(`El cliente pide cambiar su cotización a ${newQty} piezas y el sistema no pudo recalcularla. Hay que revisarla a mano.`);
+            feedback = { registrado: false, instruccion: 'Dile en una frase corta que ya avisaste al equipo del cambio de cantidad para que lo revisen. NO prometas que alguien le escribirá ni en cuánto tiempo, NO des precios ni cifras.' };
+          }
+
+          if (result.response.candidates && result.response.candidates[0].content) {
+            contents.push(result.response.candidates[0].content);
+          }
+          contents.push({ role: 'user', parts: [{ functionResponse: { name: 'cambiar_cantidad_cotizacion', response: feedback } }] });
+          try {
+            const followUp = await model.generateContent({ contents });
+            responseText = followUp.response.text();
+          } catch (e) {
+            console.error('Error redactando respuesta del cambio de cantidad:', e);
+            responseText = 'Ya avisé al equipo del cambio de cantidad para que lo revisen.';
           }
         } else if (call.name === 'notificar_solicitud_cotizacion') {
           const args = call.args as any;
