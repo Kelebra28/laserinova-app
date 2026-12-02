@@ -1625,7 +1625,7 @@ async function runAIAgentResponse(contactId: string) {
           
           // 4. Respuesta al cliente. Se redacta con Gemini para que, si en el mismo mensaje venía
           // una duda, también la conteste (antes se perdía tras el texto fijo).
-          const quoteRequestedText = `¡Excelente! Ya capturé todos los detalles y se los pasé al taller. En un momento un asesor revisará la información y te enviará la cotización por este medio.`;
+          const quoteRequestedText = `¡Excelente! Ya capturé todos los detalles y se los pasé al taller. En esta temporada las cotizaciones normalmente tardan de 1 a 2 días hábiles; en cuanto esté lista te la comparto por este medio.`;
           responseText = quoteRequestedText;
           if (result.response.candidates && result.response.candidates[0].content) {
             contents.push(result.response.candidates[0].content);
@@ -1636,7 +1636,7 @@ async function runAIAgentResponse(contactId: string) {
                   name: 'notificar_solicitud_cotizacion',
                   response: {
                     solicitud_enviada: true,
-                    instruccion: 'Dile al cliente, en una o dos frases, que ya pasaste los detalles al taller y que un asesor revisará la información y le enviará la cotización por este medio. NO des precios ni tiempos. Si en su último mensaje además hizo una pregunta, contéstala brevemente con las reglas de negocio; si no sabes la respuesta, invoca avisar_duda_al_equipo. No menciones herramientas ni notificaciones.',
+                    instruccion: 'Dile al cliente, en una o dos frases, que ya pasaste los detalles al taller y que, en cuanto esté lista, se la compartes por este medio. El ÚNICO plazo que puedes dar es que normalmente las cotizaciones tardan de 1 a 2 días hábiles; NUNCA digas "pronto", "en un momento", "en breve" ni una hora o día exacto. NO des precios. Si en su último mensaje además hizo una pregunta, contéstala brevemente con las reglas de negocio; si no sabes la respuesta, invoca avisar_duda_al_equipo. No menciones herramientas ni notificaciones.',
                   },
                 },
               }],
