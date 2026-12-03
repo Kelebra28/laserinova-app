@@ -1561,12 +1561,17 @@ async function runAIAgentResponse(contactId: string) {
           const newQty = Math.round(Number(args.cantidad_nueva));
           let feedback: Record<string, unknown>;
           try {
-            const change = await proposeQuantityChange({
-              contact,
-              newQuantity: newQty,
-              chatLink: conversationLink(contact.id),
-              chatPath: conversationPath(contact.id),
-            });
+            // El simulador no crea borradores reales ni avisa a los administradores.
+            const isSimulator = !!contact.name?.includes('Simulador');
+            if (isSimulator) console.log(`[SIMULADOR] Cambio de cantidad a ${newQty} piezas simulado: no se crea borrador.`);
+            const change = isSimulator
+              ? { ok: true as const, folio: 'SIMULADO', quantity: newQty }
+              : await proposeQuantityChange({
+                  contact,
+                  newQuantity: newQty,
+                  chatLink: conversationLink(contact.id),
+                  chatPath: conversationPath(contact.id),
+                });
             if (change.ok) {
               feedback = {
                 registrado: true,
