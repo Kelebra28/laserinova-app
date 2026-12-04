@@ -1,3 +1,5 @@
+import { Search } from "lucide-react";
+import CollapsibleCard from "../molecules/CollapsibleCard";
 import FormField from "@/components/ui/molecules/FormField";
 import { BLOG_LIMITS as L, BLOG_STORE_PATH } from "@/constants/blog.constants";
 import { UI } from "@/constants/ui.constants";
@@ -7,9 +9,8 @@ type Props = { post: BlogPostInput; onChange: (key: "seoTitle" | "seoDescription
 
 export default function SeoSection({ post, onChange }: Props) {
   return (
-    <details className={`${UI.card} p-5`}>
-      <summary className="cursor-pointer text-sm font-bold text-gray-900">Cómo se ve en Google (opcional)</summary>
-      <div className="mt-4 space-y-4">
+    <CollapsibleCard title="Cómo se ve en Google" hint="Opcional: si lo dejas vacío usa el título y el resumen." icon={Search} iconClass="bg-emerald-100 text-emerald-700">
+      <div className="space-y-4">
         <div className="rounded-xl bg-gray-50 p-3">
           <p className={UI.hint}>{BLOG_STORE_PATH} › {post.slug || "…"}</p>
           <p className="truncate text-sm font-bold text-blue-800">{post.seoTitle || post.title || "Título del artículo"}</p>
@@ -25,6 +26,6 @@ export default function SeoSection({ post, onChange }: Props) {
           <input id="blog-slug" className={UI.control} maxLength={L.slug} value={post.slug} onChange={(e) => onChange("slug", e.target.value)} />
         </FormField>
       </div>
-    </details>
+    </CollapsibleCard>
   );
 }

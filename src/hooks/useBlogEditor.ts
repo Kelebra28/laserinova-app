@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { BLOG_DISCARD_MESSAGE, type BlogView } from "@/constants/blog.constants";
+import { type BlogView } from "@/constants/blog.constants";
 import { missingToPublish, readingMinutes } from "@/lib/blog-format";
 import type { BlogPostInput } from "@/types/blog";
 
@@ -22,9 +22,9 @@ export function useBlogEditor(initial: BlogPostInput, onBack: () => void) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  function back() {
-    if (!dirty || window.confirm(BLOG_DISCARD_MESSAGE)) onBack();
-  }
+  const [leaving, setLeaving] = useState(false);
+  const back = () => (dirty ? setLeaving(true) : onBack());
+  const stay = () => setLeaving(false);
 
   async function upload(file: File) {
     setUploading(true);
@@ -41,5 +41,5 @@ export function useBlogEditor(initial: BlogPostInput, onBack: () => void) {
     }
   }
 
-  return { post, set, view, setView, uploading, upload, back, dirty, missing: missingToPublish(post), minutes: readingMinutes(post.content) };
+  return { post, set, view, setView, uploading, upload, back, stay, leaving, dirty, missing: missingToPublish(post), minutes: readingMinutes(post.content) };
 }

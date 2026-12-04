@@ -11,6 +11,7 @@ export const UI = {
   button: "inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors disabled:pointer-events-none disabled:opacity-50",
   buttonTone: {
     primary: "bg-gray-900 text-white hover:bg-gray-700",
+    success: "bg-emerald-600 text-white hover:bg-emerald-700",
     secondary: "border border-gray-200 bg-white text-gray-700 hover:bg-gray-50",
     ghost: "text-gray-600 hover:bg-gray-100",
     danger: "text-gray-400 hover:bg-red-50 hover:text-red-600",

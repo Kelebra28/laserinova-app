@@ -24,7 +24,7 @@ export default function PostList({ posts, counts, filter, query, onFilter, onQue
     <div className={`${UI.page} space-y-5`}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className={UI.pageTitle}>Blog de la tienda</h1>
+          <h1 className={UI.title}>Blog de la <span className="text-red-600">tienda</span></h1>
           <p className="text-sm text-gray-500">Lo publicado aparece en la tienda en unos minutos.</p>
         </div>
         <ActionButton onClick={onNew}><Plus className="h-4 w-4" />Nuevo artículo</ActionButton>

@@ -15,7 +15,7 @@ export default function ToolButton({ label, icon: Icon, active, disabled, onClic
       // Evita que el editor pierda la selección al hacer clic.
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className={cn(UI.button, "px-2", active ? UI.buttonTone.primary : UI.buttonTone.ghost)}
+      className={cn(UI.button, "px-2", active ? UI.buttonTone.primary : "text-violet-700 hover:bg-violet-50")}
     >
       <Icon className="h-4 w-4" />
     </button>
