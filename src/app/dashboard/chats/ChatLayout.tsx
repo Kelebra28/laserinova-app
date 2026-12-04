@@ -29,6 +29,7 @@ import { windowState, formatDuration, formatDurationShort } from '@/lib/whatsapp
 import { sendReengageAction, getChatLatestQuoteAction } from '@/server/actions/whatsapp-notify.actions';
 import { sendQuoteViaWhatsAppAction } from '@/server/actions/quote.actions';
 import { toast } from 'react-hot-toast';
+import ContactPanel from '@/components/whatsapp/contact/ContactPanel';
 
 type Contact = any;
 type Message = any;
@@ -109,6 +110,7 @@ export default function ChatLayout({ initialContacts, initialContactId }: { init
   const [stagedFiles, setStagedFiles] = useState<File[]>([]);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [isSummaryOpen, setIsSummaryOpen] = useState(false);
+  const [profileContactId, setProfileContactId] = useState<string | null>(null);
   const [isCalculateOpen, setIsCalculateOpen] = useState(false);
   const [viewerImageId, setViewerImageId] = useState<string | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
@@ -457,7 +459,7 @@ export default function ChatLayout({ initialContacts, initialContactId }: { init
     if (audioContextRef.current && audioContextRef.current.state !== 'closed') audioContextRef.current.close();
   };
 
-  const formatDuration = (seconds: number) => {
+  const formatRecordingTime = (seconds: number) => {
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;
     return `${m}:${s < 10 ? '0' : ''}${s}`;
@@ -1033,6 +1035,12 @@ export default function ChatLayout({ initialContacts, initialContactId }: { init
               >
                 <ChevronLeft size={24} />
               </button>
+              <button
+                type="button"
+                onClick={() => setProfileContactId(activeContact.id)}
+                className="flex items-center gap-2 md:gap-3 min-w-0 text-left rounded-lg hover:bg-[#202c33] px-1 py-0.5"
+                title="Ver número y datos del contacto"
+              >
               <Avatar contact={activeContact} size={40} />
               <div className="flex flex-col min-w-0">
                 <span className="font-semibold text-[16px] text-[#e9edef] leading-tight truncate">{activeContact.name || activeContact.phone}</span>
@@ -1041,6 +1049,7 @@ export default function ChatLayout({ initialContacts, initialContactId }: { init
                   {activeContact.botMode ? 'Bot activo' : 'Atención humana'} · +{activeContact.phone}
                 </span>
               </div>
+              </button>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
@@ -1329,7 +1338,7 @@ export default function ChatLayout({ initialContacts, initialContactId }: { init
                   <div className="flex-1 flex items-center bg-[#202c33] rounded-full px-4 py-2">
                     <div className="flex items-center gap-2 shrink-0">
                       <div className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></div>
-                      <span className="text-[#c7d0d5] font-mono text-sm tracking-wide">{formatDuration(recordingDuration)}</span>
+                      <span className="text-[#c7d0d5] font-mono text-sm tracking-wide">{formatRecordingTime(recordingDuration)}</span>
                     </div>
                     <div className="flex-1 px-4 h-8 flex items-center">
                       <canvas ref={canvasRef} style={{ width: '100%', height: '32px' }} className="rounded-md" />
@@ -1476,6 +1485,15 @@ export default function ChatLayout({ initialContacts, initialContactId }: { init
             </div>
           </div>
         </div>
+      )}
+
+      {activeContact && profileContactId === activeContact.id && (
+        <ContactPanel
+          key={activeContact.id}
+          contact={activeContact}
+          avatar={<Avatar contact={activeContact} size={96} />}
+          onClose={() => setProfileContactId(null)}
+        />
       )}
 
       {viewerImageId && (() => {

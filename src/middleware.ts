@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 const menuMap = [
   { href: "/dashboard/chats", permKey: "chats" },
+  { href: "/dashboard/cotizaciones-whatsapp", permKey: "chats" },
   { href: "/dashboard/agent", permKey: "agent" },
   { href: "/dashboard/email", permKey: "email" },
   { href: "/dashboard/quotes", permKey: "quotes" },

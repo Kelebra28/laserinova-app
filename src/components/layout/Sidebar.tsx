@@ -23,13 +23,15 @@ import {
   Bot,
   MessageCircle,
   BrainCircuit,
-  Database
+  Database,
+  ClipboardList
 } from "lucide-react";
 import { useSession } from "next-auth/react";
  
 const menuItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, permKey: "dashboard" },
   { name: "Chats", href: "/dashboard/chats", icon: MessageCircle, permKey: "chats" },
+  { name: "Cotizaciones WhatsApp", href: "/dashboard/cotizaciones-whatsapp", icon: ClipboardList, permKey: "chats" },
   { name: "Agente IA", href: "/dashboard/agent", icon: Bot, permKey: "agent" },
   { name: "Cerebro IA", href: "/dashboard/agent/knowledge", icon: BrainCircuit, permKey: "agent", adminOnly: true },
   { name: "Correo", href: "/dashboard/email", icon: Mail, permKey: "email" },
