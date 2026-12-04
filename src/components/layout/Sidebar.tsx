@@ -24,7 +24,8 @@ import {
   MessageCircle,
   BrainCircuit,
   Database,
-  ClipboardList
+  ClipboardList,
+  Newspaper
 } from "lucide-react";
 import { useSession } from "next-auth/react";
  
@@ -51,6 +52,7 @@ const menuItems = [
   { name: "Reportes", href: "/dashboard/reports", icon: PieChart, permKey: "reports" },
   { name: "Ventas WhatsApp", href: "/dashboard/ventas-whatsapp", icon: MessageCircle, permKey: "reports" },
   { name: "Datos & Analytics", href: "/dashboard/data-analytics", icon: Database, permKey: "reports" },
+  { name: "Blog", href: "/dashboard/blog", icon: Newspaper, adminOnly: true },
   { name: "Usuarios", href: "/dashboard/users", icon: Users, adminOnly: true },
   { name: "Configuración", href: "/dashboard/settings", icon: Settings, adminOnly: true },
 ];

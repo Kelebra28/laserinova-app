@@ -714,3 +714,31 @@ model BankMovement {
   @@index([state])
   @@index([date])
 }
+
+/// Artículo del blog de la tienda. La tienda solo lee los publicados por /api/public/v1/posts.
+model BlogPost {
+  id             String    @id @default(uuid())
+  slug           String    @unique
+  title          String
+  excerpt        String    @db.Text
+  content        String    @db.LongText // Markdown sencillo (ver src/lib/blog-markdown.ts)
+  coverImage     String?   @db.Text
+  coverAlt       String?
+  seoTitle       String?
+  seoDescription String?   @db.Text
+  dek            String?   @db.Text // Entradilla
+  badge          String?
+  faqs           Json? // [{ q, a }]
+  related        Json? // [{ label, href }]
+  ctaTitle       String?
+  ctaText        String?   @db.Text
+  ctaWhatsapp    String?   @db.Text
+  status         String    @default("DRAFT") // DRAFT | SCHEDULED | PUBLISHED
+  publishedAt    DateTime?
+  authorName     String?
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([active, status, publishedAt])
+}
