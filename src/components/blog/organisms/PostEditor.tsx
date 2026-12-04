@@ -1,7 +1,7 @@
 "use client";
 
 import CoverDropzone from "../molecules/CoverDropzone";
-import ContentEditor from "../molecules/ContentEditor";
+import RichTextEditor from "./RichTextEditor";
 import EditorToolbar from "./EditorToolbar";
 import ExtrasSection from "./ExtrasSection";
 import SeoSection from "./SeoSection";
@@ -21,8 +21,8 @@ export default function PostEditor({ initial, saving, onSave, onBack }: Props) {
   return (
     <div className={`${UI.pageWide} space-y-4`}>
       <EditorToolbar status={post.status} dirty={editor.dirty} saving={saving} missing={editor.missing} view={view} onView={editor.setView} onBack={editor.back} scheduledAt={post.scheduledAt} onSchedule={(v) => set("scheduledAt", v)} onSave={(status) => onSave({ ...post, status })} />
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <div className={`space-y-4 ${view === "write" ? "" : "hidden lg:block"}`}>
+      <div className="mx-auto max-w-3xl">
+        <div className={`space-y-4 ${view === "write" ? "" : "hidden"}`}>
           <div className={`${UI.card} space-y-4 p-5`}>
             <FormField label="Título" htmlFor="blog-title" count={post.title.length} max={L.title}>
               <input id="blog-title" autoFocus className={`${UI.control} text-lg`} maxLength={L.title} value={post.title} onChange={(e) => set("title", e.target.value)} />
@@ -42,14 +42,12 @@ export default function PostEditor({ initial, saving, onSave, onBack }: Props) {
                 <input id="blog-cover-alt" className={UI.control} maxLength={L.coverAlt} value={post.coverAlt} onChange={(e) => set("coverAlt", e.target.value)} />
               </FormField>
             )}
-            <ContentEditor value={post.content} minutes={editor.minutes} inputRef={editor.contentRef} onChange={(v) => set("content", v)} onFormat={editor.format} />
+            <RichTextEditor initial={post.content} minutes={editor.minutes} onChange={(v) => set("content", v)} />
           </div>
           <ExtrasSection post={post} onChange={set} />
           <SeoSection post={post} onChange={set} />
         </div>
-        <div className={`lg:sticky lg:top-28 ${view === "preview" ? "" : "hidden lg:block"}`}>
-          <PreviewPane post={post} />
-        </div>
+        {view === "preview" && <PreviewPane post={post} />}
       </div>
     </div>
   );

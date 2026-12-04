@@ -21,18 +21,9 @@ export const BLOG_VIEWS = [
 ] as const;
 export type BlogView = (typeof BLOG_VIEWS)[number]["id"];
 
-/** Botones de formato: lo que insertan antes y después del texto seleccionado. */
-export const BLOG_FORMATS = [
-  { label: "Subtítulo", before: "\n## ", after: "", sample: "Subtítulo" },
-  { label: "Negrita", before: "**", after: "**", sample: "texto" },
-  { label: "Cursiva", before: "*", after: "*", sample: "texto" },
-  { label: "Subtítulo menor", before: "\n### ", after: "", sample: "Subtítulo" },
-  { label: "Lista", before: "\n- ", after: "", sample: "elemento" },
-  { label: "Numerada", before: "\n1. ", after: "", sample: "paso" },
-  { label: "Tabla", before: "\n\n| ", after: " | Columna |\n| --- | --- |\n| Dato | Dato |\n", sample: "Columna" },
-  { label: "Enlace", before: "[", after: "](https://)", sample: "texto" },
-] as const;
-export type BlogFormat = (typeof BLOG_FORMATS)[number];
+/** Estilos del texto del artículo dentro del editor. */
+export const BLOG_PROSE =
+  "space-y-3 text-sm leading-relaxed text-gray-800 [&_a]:underline [&_h2]:pt-3 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-gray-900 [&_h3]:font-bold [&_h3]:text-gray-900 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_table]:w-full [&_table]:border-collapse [&_table]:text-xs [&_th]:border [&_th]:border-gray-200 [&_th]:bg-gray-50 [&_th]:p-2 [&_th]:text-left [&_th]:align-top [&_td]:border [&_td]:border-gray-200 [&_td]:p-2 [&_td]:align-top [&_.selectedCell]:bg-gray-100";
 
 export const BLOG_WORDS_PER_MINUTE = 200;
 export const BLOG_STORE_PATH = "laserinova.com › blog";

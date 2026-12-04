@@ -6,18 +6,28 @@ import type { Block, Inline, RichText, Section } from "@/types/blog";
  */
 const TOKEN = /(\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\((?:https?:\/\/|\/(?!\/))[^\s)]*\))/g;
 
+/**
+ * El editor visual escapa símbolos ("\\[Nombre\\]", "&amp;"). Los escapados se apartan antes de buscar formato
+ * y al final vuelven como texto normal.
+ */
+const ESCAPED = /\\([\\`*_{}[\]()#+\-.!|~>])/g;
+const hide = (s: string) => s.replace(ESCAPED, (_, c: string) => String.fromCharCode(0xe000 + c.charCodeAt(0)));
+const show = (s: string) =>
+  s.replace(/[\ue000-\ue07f]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xe000))
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+
 export function parseInline(text: string): RichText {
-  const parts: Inline[] = text.split(TOKEN).filter(Boolean).map((part) => {
+  const parts: Inline[] = hide(text).split(TOKEN).filter(Boolean).map((part) => {
     const link = part.match(/^\[([^\]]+)\]\(((?:https?:\/\/|\/(?!\/))[^\s)]*)\)$/);
-    if (link) return { link: link[1], href: link[2] };
-    if (/^\*\*[^*]+\*\*$/.test(part)) return { strong: part.slice(2, -2) };
-    if (/^\*[^*]+\*$/.test(part)) return { em: part.slice(1, -1) };
-    return part;
+    if (link) return { link: show(link[1]), href: show(link[2]) };
+    if (/^\*\*[^*]+\*\*$/.test(part)) return { strong: show(part.slice(2, -2)) };
+    if (/^\*[^*]+\*$/.test(part)) return { em: show(part.slice(1, -1)) };
+    return show(part);
   });
   return parts.every((p) => typeof p === "string") ? parts.join("") : parts;
 }
 
-const cells = (line: string) => line.replace(/^\||\|$/g, "").split("|").map((c) => parseInline(c.trim()));
+const cells = (line: string) => line.replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => parseInline(c.trim()));
 
 function toBlock(lines: string[]): Block {
   if (lines.every((l) => l.startsWith("- "))) return { type: "ul", items: lines.map((l) => parseInline(l.slice(2))) };
@@ -51,12 +61,13 @@ export function markdownToSections(markdown: string): Section[] {
     if (!line) flush();
     else if (heading) {
       flush();
-      if (heading[1] === "###") current().body.push({ type: "h3", text: heading[2] });
+      if (heading[1] === "###") current().body.push({ type: "h3", text: show(hide(heading[2])) });
       else {
-        const base = anchor(heading[2]);
+        const title = show(hide(heading[2]));
+        const base = anchor(title);
         const n = (used.get(base) ?? 0) + 1;
         used.set(base, n);
-        sections.push({ id: n > 1 ? `${base}-${n}` : base, heading: heading[2], body: [] });
+        sections.push({ id: n > 1 ? `${base}-${n}` : base, heading: title, body: [] });
       }
     } else {
       if (lines.length && kind(lines[0]) !== kind(line)) flush();

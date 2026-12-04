@@ -21,13 +21,13 @@ type Props = {
 export default function EditorToolbar({ status, dirty, saving, missing, view, onView, onBack, onSave, scheduledAt, onSchedule }: Props) {
   const published = status === BLOG_STATUS.PUBLISHED;
   return (
-    <div className={`${UI.card} sticky top-2 z-10 space-y-2 p-3`}>
+    <div className={`${UI.card} sticky top-16 z-10 space-y-2 p-3`}>
       <div className="flex flex-wrap items-center gap-2">
         <ActionButton tone="ghost" onClick={onBack} disabled={saving}><ArrowLeft className="h-4 w-4" />Artículos</ActionButton>
         <StatusBadge status={status} />
         {dirty && <span className="text-[11px] font-bold text-amber-600">Sin guardar</span>}
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <div className="lg:hidden"><SegmentedControl value={view} onChange={onView} options={BLOG_VIEWS} label="Vista" /></div>
+          <SegmentedControl value={view} onChange={onView} options={BLOG_VIEWS} label="Vista" />
           <ActionButton tone="secondary" onClick={() => onSave(BLOG_STATUS.DRAFT)} loading={saving}>{published ? "Pasar a borrador" : "Guardar borrador"}</ActionButton>
           {!published && (
             <>
