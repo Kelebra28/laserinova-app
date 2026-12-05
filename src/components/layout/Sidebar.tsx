@@ -28,6 +28,7 @@ import {
   Newspaper
 } from "lucide-react";
 import { useSession } from "next-auth/react";
+import { BLOG_HOME, ROLE_MARKETING } from "@/constants/roles.constants";
  
 const menuItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, permKey: "dashboard" },
@@ -110,9 +111,10 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           }}
         >
           {status === "loading" ? null : menuItems.map((item) => {
-            if (item.adminOnly && !isAdmin) return null;
+            if (userRole === ROLE_MARKETING && item.href !== BLOG_HOME) return null;
+            if (item.adminOnly && !isAdmin && !(userRole === ROLE_MARKETING && item.href === BLOG_HOME)) return null;
             
-            if (!isAdmin && item.permKey) {
+            if (!isAdmin && item.permKey && userRole !== ROLE_MARKETING) {
               let permissions = (session?.user as any)?.permissions || {};
               if (typeof permissions === 'string') {
                 try { permissions = JSON.parse(permissions); } catch(e) {}

@@ -31,6 +31,7 @@ const PERMISSION_MODULES = [
 
 const ROLE_OPTIONS = [
   { value: "SELLER", label: "EMPLEADO" },
+  { value: "MARKETING", label: "MARKETING" },
   { value: "ADMIN", label: "ADMIN" },
 ];
 
@@ -195,6 +196,7 @@ export default function UsersPage() {
               <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Rol</label>
               <select value={newUserData.role} onChange={e => setNewUserData({...newUserData, role: e.target.value})} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-red-500 outline-none transition font-medium">
                 <option value="SELLER">Empleado (Vendedor)</option>
+                <option value="MARKETING">Marketing (solo Blog)</option>
                 <option value="ADMIN">Administrador</option>
               </select>
             </div>
@@ -275,7 +277,11 @@ export default function UsersPage() {
 
                 {/* Permissions Grid */}
                 <div className="p-6">
-                  {isAdmin ? (
+                  {user.role === "MARKETING" ? (
+                    <p className="p-4 bg-violet-50 border border-violet-100 rounded-xl text-violet-800 text-sm font-semibold">
+                      Marketing solo puede usar el Blog: escribir, publicar y eliminar artículos.
+                    </p>
+                  ) : isAdmin ? (
                     <div className="flex items-center justify-center gap-3 p-8 bg-indigo-50/50 border border-indigo-100 rounded-xl text-indigo-700">
                       <ShieldAlert className="w-6 h-6" />
                       <p className="font-semibold text-sm">Los Administradores tienen acceso absoluto a todos los módulos del sistema.</p>

@@ -52,7 +52,8 @@ export async function createUser(data: { name: string; email: string; password?:
         email: data.email,
         passwordHash,
         role: data.role,
-        permissions: defaultPermissions,
+        // Marketing no usa módulos; se guardan apagados por si después cambia de rol.
+        permissions: data.role === "MARKETING" ? Object.fromEntries(Object.keys(defaultPermissions).map((k) => [k, false])) : defaultPermissions,
       },
     });
 
