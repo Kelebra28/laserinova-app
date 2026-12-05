@@ -2,6 +2,7 @@ import { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { ROLE_MARKETING } from "@/constants/roles.constants";
 
 export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
@@ -104,5 +105,8 @@ export async function requireAuth() {
     throw new Error("Token de sesión inválido o expirado.");
   }
   
+  // Marketing solo usa el Blog (que tiene su propia comprobación): las acciones de los demás módulos se le niegan.
+  if (decoded.role === ROLE_MARKETING) throw new Error("No autorizado");
+
   return decoded as any;
 }

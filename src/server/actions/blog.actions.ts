@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { requireAdminUser } from "@/lib/auth-guards";
+import { requireBlogUser } from "@/lib/auth-guards";
 import { clearPublishedPostsCache } from "@/lib/blog-public";
 import { slugify } from "@/lib/public-api";
 import { BLOG_LIMITS as L, BLOG_STATUS } from "@/constants/blog.constants";
@@ -40,7 +40,7 @@ function refresh() {
 }
 
 export async function saveBlogPostAction(id: string | null, input: BlogPostInput): Promise<Result> {
-  const user = await requireAdminUser();
+  const user = await requireBlogUser();
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   const { scheduledAt, ...data } = parsed.data;
@@ -88,7 +88,7 @@ export async function saveBlogPostAction(id: string | null, input: BlogPostInput
 
 /** Quita el artículo del CRM y de la tienda sin borrarlo de la base. Libera su dirección. */
 export async function deleteBlogPostAction(id: string) {
-  await requireAdminUser();
+  await requireBlogUser();
   const post = await prisma.blogPost.findUniqueOrThrow({ where: { id }, select: { slug: true } });
   await prisma.blogPost.update({ where: { id }, data: { active: false, slug: `${post.slug.slice(0, L.slug)}--${id}` } });
   refresh();

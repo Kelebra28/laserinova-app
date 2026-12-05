@@ -1,5 +1,6 @@
 import { withAuth } from "next-auth/middleware";
 import { NextResponse } from "next/server";
+import { BLOG_HOME, ROLE_MARKETING, marketingMayOpen } from "@/constants/roles.constants";
 
 const menuMap = [
   { href: "/dashboard/chats", permKey: "chats" },
@@ -20,7 +21,7 @@ const menuMap = [
   { href: "/dashboard/surveys", adminOnly: true },
   { href: "/dashboard/reports", permKey: "reports" },
   { href: "/dashboard/ventas-whatsapp", permKey: "reports" },
-  { href: "/dashboard/blog", adminOnly: true },
+  { href: "/dashboard/blog", adminOnly: true }, // Marketing se resuelve antes
   { href: "/dashboard/users", adminOnly: true },
   { href: "/dashboard/settings", adminOnly: true },
   { href: "/dashboard", permKey: "dashboard" }, // Debe ir al final para que el prefix match no atrape a los demás
@@ -33,6 +34,12 @@ export default withAuth(
 
     if (pathname.startsWith("/login") && token) {
       return NextResponse.redirect(new URL("/dashboard", req.url));
+    }
+
+    if (token?.role === ROLE_MARKETING && !pathname.startsWith("/login")) {
+      if (marketingMayOpen(pathname)) return;
+      if (pathname.startsWith("/api/")) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+      return NextResponse.redirect(new URL(BLOG_HOME, req.url));
     }
 
     if (pathname.startsWith("/dashboard") && token) {
@@ -85,5 +92,6 @@ export default withAuth(
 );
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/login"],
+  // La API pública y el webhook no pasan por aquí: tienen su propia llave y reciben mucho tráfico.
+  matcher: ["/dashboard/:path*", "/login", "/api/((?!public/|auth/|whatsapp/webhook).*)"],
 };

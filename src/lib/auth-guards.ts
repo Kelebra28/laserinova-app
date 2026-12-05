@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth/next";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { FINANCE_ALLOWED_ROLES } from "@/constants/finance.constants";
+import { BLOG_ROLES } from "@/constants/roles.constants";
 
 /**
  * Protección por rol del módulo de Finanzas (solo ADMIN, igual que en el middleware).
@@ -29,5 +30,19 @@ export async function requireAdminPage(): Promise<SessionUser> {
   const user = (await getServerSession(authOptions))?.user as Partial<SessionUser> | undefined;
   if (!user?.id) redirect("/login");
   if (!user.role || !FINANCE_ALLOWED_ROLES.includes(user.role)) redirect("/dashboard");
+  return user as SessionUser;
+}
+
+/** Blog: administradores y marketing. Mismo uso que las de Finanzas. */
+export async function requireBlogUser(): Promise<SessionUser> {
+  const user = (await getServerSession(authOptions))?.user as Partial<SessionUser> | undefined;
+  if (!user?.id || !user.role || !BLOG_ROLES.includes(user.role)) throw new Error("No autorizado");
+  return user as SessionUser;
+}
+
+export async function requireBlogPage(): Promise<SessionUser> {
+  const user = (await getServerSession(authOptions))?.user as Partial<SessionUser> | undefined;
+  if (!user?.id) redirect("/login");
+  if (!user.role || !BLOG_ROLES.includes(user.role)) redirect("/dashboard");
   return user as SessionUser;
 }
