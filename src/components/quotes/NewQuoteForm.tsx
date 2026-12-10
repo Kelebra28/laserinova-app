@@ -108,8 +108,10 @@ export default function NewQuoteForm({ clients, materials, products = [], global
         let matchedProduct = null;
 
         const isCatalogItem = initType === "RESALE" || initType === "PRODUCTO";
+        // El bot marcó que el cliente trae su pieza: material $0, no se busca en el catálogo.
+        const initClientMaterial = initialData.cm === "1" && (initType === "CORTE" || initType === "GRABADO");
 
-        if (initialData.material) {
+        if (initialData.material && !initClientMaterial) {
           const searchName = initialData.material.toLowerCase().trim();
           
           if (isCatalogItem) {
@@ -160,6 +162,21 @@ export default function NewQuoteForm({ clients, materials, products = [], global
            if (matchedProduct.image) {
              setImages(prev => prev.includes(matchedProduct.image) ? prev : [...prev, matchedProduct.image]);
            }
+        } else if (initClientMaterial) {
+           const result = calculateConcept({
+             type: initType,
+             quantity: initQuantity,
+             partWidth: Number(initialData.w) || 0,
+             partHeight: Number(initialData.h) || 0,
+             timeMin: Number(initialData.t) || 0,
+             clientProvidesMaterial: true,
+             isWholesale: isWholesale,
+           }, { ...globalCosts, margen_default: Number(margin) || 35 });
+
+           calculated = { ...result, utility: (result.suggestedPrice) - result.realCost };
+           finalUnitPrice = String(result.suggestedPrice / initQuantity);
+           totalAmount = result.suggestedPrice;
+           toast("El cliente trae su pieza: material en $0, solo se cobra máquina. Revisa el tiempo.", { id: "prefill-client-material", duration: 8000 });
         } else if (initMaterial) {
            const result = calculateConcept({
              type: initType,
@@ -193,7 +210,7 @@ export default function NewQuoteForm({ clients, materials, products = [], global
             materialId: matchedMaterialId,
             productId: matchedProduct ? matchedProduct.id : "",
             productImage: matchedProduct?.image || null,
-            clientProvidesMaterial: false,
+            clientProvidesMaterial: initClientMaterial,
             partWidth: initialData.w || "",
             partHeight: initialData.h || "",
             timeMin: initialData.t ? String(initialData.t) : "",

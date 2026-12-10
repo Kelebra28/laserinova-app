@@ -6,6 +6,8 @@ export interface ChalanEstimateInput {
   alto_cm: number;
   cantidad: number;
   diseno_incluido: boolean;
+  /** El cliente trae su propia pieza o material: no se cobra material, solo máquina. */
+  material_del_cliente?: boolean;
   /** El cliente ya mandó su archivo (documento) en el chat. Sin archivo solo se cotiza el material. */
   archivo_recibido?: boolean;
   nombre_cliente?: string;
@@ -38,7 +40,7 @@ Recibes los datos que la Secretaria recolectó del cliente y entregas dos cosas 
 Proyecto: ${input.project_name}
 Tipo de trabajo: ${input.tipo_concepto || "CORTE"}
 Material pedido: ${input.material} ${input.grosor || ""}
-Ancho de cada pieza: ${input.ancho_cm} cm
+${input.material_del_cliente ? "El cliente TRAE SU PROPIA PIEZA O MATERIAL: no se cobra material. Devuelve materialId null y concéntrate en estimar bien el tiempo de máquina.\n" : ""}Ancho de cada pieza: ${input.ancho_cm} cm
 Alto de cada pieza: ${input.alto_cm} cm
 Cantidad: ${input.cantidad} piezas
 Diseño Incluido: ${input.diseno_incluido ? "Sí" : "No"}

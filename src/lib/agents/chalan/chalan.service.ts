@@ -27,6 +27,8 @@ export interface ChalanPricing {
   timeMinPerPiece: number;
   /** Sin archivo del cliente: solo material (rectángulo completo + merma) con margen; falta sumar corte/grabado. */
   materialOnly?: boolean;
+  /** El cliente trae su pieza o material: material $0, solo máquina (con mínimo por pedido en grabado). */
+  clientMaterial?: boolean;
   /** Precio de venta sin IVA por todas las piezas. */
   subtotal: number;
   /** Costo real (material + máquina) de todas las piezas. */
@@ -34,6 +36,9 @@ export interface ChalanPricing {
   marginPct: number;
   ivaPct: number;
 }
+
+/** Mínimo por pedido de grabado sobre pieza del cliente (incluye preparación), sin IVA. */
+const MIN_GRABADO_PEDIDO = 100;
 
 const money = (n: number) => `$${n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -159,7 +164,8 @@ export async function executeChalanEstimate(
   // Sin archivo del cliente (o sin tiempo estimado) solo se cotiza el material: corte y grabado son por
   // tiempo y dependen del archivo, así que el administrador los suma cuando llegue.
   const materialOnly = !input.archivo_recibido || !estimatedTimeMin;
-  const canCalculate = (tipo === "CORTE" || tipo === "GRABADO") && !!material
+  const clientMaterial = !!input.material_del_cliente;
+  const canCalculate = (tipo === "CORTE" || tipo === "GRABADO") && (!!material || clientMaterial)
     && input.ancho_cm > 0 && input.alto_cm > 0 && input.cantidad > 0;
 
   const lines: string[] = [];
@@ -176,6 +182,48 @@ export async function executeChalanEstimate(
       `Producto del catálogo: ${catalogProduct.name} (revisa el color)`,
       `Precio del producto: ${qty} pzas × ${money(catalogProduct.unitPrice)} = ${money(qty * catalogProduct.unitPrice)}`,
       "⚠️ Es solo el producto: suma el grabado o la impresión.",
+    );
+  } else if (canCalculate && clientMaterial) {
+    // Pieza o material del cliente: no se busca en el catálogo, solo se cobra máquina (misma fórmula que la
+    // casilla "El cliente trae el material" del CRM). Sin archivo el tiempo es solo una estimación: se da
+    // como referencia pero no se arma borrador, porque el grabado depende del diseño.
+    const timeMin = Number(estimatedTimeMin) || 0;
+    const r = calculateConcept({
+      type: tipo as "CORTE" | "GRABADO",
+      quantity: input.cantidad,
+      clientProvidesMaterial: true,
+      partWidth: input.ancho_cm,
+      partHeight: input.alto_cm,
+      timeMin, // por pieza: calculateConcept multiplica por la cantidad
+    }, globals);
+    const minimo = tipo === "GRABADO" && r.suggestedPrice < MIN_GRABADO_PEDIDO;
+    const subtotal = minimo ? MIN_GRABADO_PEDIDO : r.suggestedPrice;
+    const pieceName = `pieza del cliente (${[input.material, input.grosor].filter(Boolean).join(" ").trim() || "material del cliente"})`;
+    if (timeMin > 0 && input.archivo_recibido && subtotal > 0) {
+      pricing = {
+        materialName: pieceName,
+        tipo: tipo as "CORTE" | "GRABADO",
+        quantity: input.cantidad,
+        widthCm: input.ancho_cm,
+        heightCm: input.alto_cm,
+        timeMinPerPiece: timeMin,
+        clientMaterial: true,
+        subtotal,
+        realCost: r.realCost,
+        marginPct: globals.margen_default,
+        ivaPct: globals.porcentaje_iva,
+      };
+    }
+    lines.push(
+      "",
+      `🧰 El cliente trae su pieza: ${pieceName}. Material $0, solo se cobra máquina.`,
+      `Pieza: ${input.ancho_cm} × ${input.alto_cm} cm x ${input.cantidad} pzas`,
+      timeMin
+        ? `Tiempo de máquina${input.archivo_recibido ? "" : " (estimado sin archivo)"}: ${timeMin} min por pieza (${(timeMin * input.cantidad).toLocaleString("es-MX")} min en total)`
+        : "Tiempo de máquina: sin estimar",
+      `Costo de producción (máquina): ${money(r.productionCost)}`,
+      `Precio de referencia (margen ${globals.margen_default}%, sin IVA): ${money(subtotal)}${minimo ? ` (mínimo de grabado por pedido; el cálculo daba ${money(r.suggestedPrice)})` : ""}`,
+      ...(input.archivo_recibido ? [] : ["⚠️ Falta el archivo del cliente: confirma el tiempo cuando llegue. No se armó borrador."]),
     );
   } else if (canCalculate && material) {
     const r = calculateConcept({
@@ -251,6 +299,7 @@ export async function executeChalanEstimate(
     type: tipo,
     description: input.descripcion_concepto || "",
     productId: catalogProduct?.id || "",
+    clientMaterial: clientMaterial || undefined,
   };
   const quotePayload = `|||${encodeURIComponent(JSON.stringify(quoteData))}|||`;
 

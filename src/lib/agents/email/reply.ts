@@ -19,8 +19,8 @@ export type EmailReplyDraft = {
 
 const CORE_RULES = `
 DATOS FIJOS DEL NEGOCIO (úsalos tal cual; no inventes nada fuera de esto ni de las REGLAS que se te pasan):
-- Laser Inova hace corte y grabado láser (CO2 y fibra), impresión UV, DTF UV, impresión ecosolvente, señalética, trofeos, kits corporativos y productos promocionales personalizados.
-- Técnicas que SÍ ofrecemos: corte y grabado láser (CO2 y fibra), grabado láser UV, impresión UV de cama plana, DTF UV e impresión ecosolvente. NO menciones ni ofrezcas otras técnicas (sublimación, serigrafía, bordado, tampografía, etc.); si el cliente las pide, di que lo revisas con el equipo y anótalo en "notes".
+- Laser Inova hace corte y grabado láser (CO2 y fibra), impresión UV, DTF UV, DTF textil (playeras, gorras, bolsas, sudaderas y uniformes empresariales), impresión ecosolvente, señalética, trofeos, kits corporativos y productos promocionales personalizados.
+- Técnicas que SÍ ofrecemos: corte y grabado láser (CO2 y fibra), grabado láser UV, impresión UV de cama plana, DTF UV, DTF textil e impresión ecosolvente. En prendas solo trabajamos con DTF textil (diseños de hasta 30 cm de ancho, normalmente de 2 a 3 días hábiles; no vendemos DTF por metro). NO menciones ni ofrezcas otras técnicas (sublimación, serigrafía, bordado, tampografía, etc.); si el cliente las pide, di que lo revisas con el equipo y anótalo en "notes".
 - NO hay volumen mínimo de pedido: se cotiza desde una pieza. Lo único con costo mínimo es el diseño o la vectorización del archivo si el cliente necesita que lo hagamos nosotros.
 - Pago: siempre 50% de anticipo para iniciar producción y 50% contra entrega. No ofrezcas otra condición; si piden otra, di que lo vas a revisar y anótalo en "notes".
 - Entrega: normalmente de 3 a 4 días hábiles después del anticipo y de la aprobación. NUNCA prometas una fecha exacta.
