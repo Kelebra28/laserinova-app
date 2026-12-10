@@ -71,6 +71,7 @@ function MessageList({ messages, contactId, simulatorMode, onOpenImage, onReply,
               if (data.type) queryParams += `&type=${encodeURIComponent(data.type)}`;
               if (data.description) queryParams += `&desc=${encodeURIComponent(data.description)}`;
               if (data.productId) queryParams += `&productId=${encodeURIComponent(data.productId)}`;
+              if (data.clientMaterial) queryParams += `&cm=1`;
               queryParams += `&msgId=${msg.id}`;
               buttonLink = `/dashboard/quotes/new${queryParams}`;
               buttonText = "Generar Cotización";

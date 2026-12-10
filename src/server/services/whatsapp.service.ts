@@ -535,6 +535,10 @@ export async function processIncomingMessage(entry: any) {
 // Mensajes del cliente que disparan al bot (los stickers se guardan como IMAGE pero no lo disparan).
 const BOT_TRIGGER_TYPES = ['TEXT', 'IMAGE', 'AUDIO', 'DOCUMENT'];
 
+// Herramientas del bot que solo consultan (no mandan nada ni cambian la BD): si la respuesta quedó
+// vieja porque el cliente escribió mientras se armaba, se puede tirar sin perder nada.
+const READ_ONLY_BOT_TOOLS = ['buscar_productos_en_catalogo'];
+
 async function latestBotTriggerMessage(contactId: string) {
   return prisma.whatsAppMessage.findFirst({
     where: {
@@ -921,11 +925,12 @@ async function runAIAgentResponse(contactId: string) {
 
     if (!contact || !contact.botMode) return; // Si el bot no está activo, ignorar.
 
-    // Traemos los últimos 12 mensajes (descendente) y los invertimos para orden cronológico (ascendente)
+    // Traemos los últimos 30 mensajes (descendente) y los invertimos para orden cronológico (ascendente).
+    // Con 12 el bot olvidaba datos que el cliente ya había dado (material, medidas) y los volvía a preguntar.
     const recentMessagesDesc = await prisma.whatsAppMessage.findMany({
       where: { contactId },
       orderBy: { timestamp: 'desc' },
-      take: 12
+      take: 30
     });
     const recentMessages = moveUnseenClientMessagesAfterReply(recentMessagesDesc.reverse());
     // Se guarda en aiTrace.upTo de la respuesta (ver moveUnseenClientMessagesAfterReply).
@@ -972,7 +977,8 @@ async function runAIAgentResponse(contactId: string) {
         type: SchemaType.OBJECT,
         properties: {
           project_name: { type: SchemaType.STRING, description: 'Nombre corto del proyecto (ej. "Termos Grabados", "Corte Acrílico")' },
-          material: { type: SchemaType.STRING, description: 'Material solicitado por el cliente (Obligatorio)' },
+          material: { type: SchemaType.STRING, description: 'Material solicitado por el cliente (Obligatorio). Si el cliente trae su propia pieza, el material de esa pieza (ej. "madera", "vidrio", "acero inoxidable").' },
+          material_del_cliente: { type: SchemaType.BOOLEAN, description: 'True si el cliente trae o nos lleva su propia pieza o material para grabarla o cortarla (su tabla, sus termos, sus navajas, su lámina). False si nosotros ponemos el material o el producto.' },
           grosor: { type: SchemaType.STRING, description: 'Grosor del material si aplica (ej. 3mm)' },
           ancho_cm: { type: SchemaType.NUMBER, description: 'Medida del ANCHO en centímetros exactos (Obligatorio)' },
           alto_cm: { type: SchemaType.NUMBER, description: 'Medida del ALTO en centímetros exactos (Obligatorio)' },
@@ -1565,6 +1571,7 @@ async function runAIAgentResponse(contactId: string) {
               alto_cm: args.alto_cm,
               cantidad: args.cantidad,
               diseno_incluido: args.diseno_incluido,
+              material_del_cliente: !!args.material_del_cliente,
               archivo_recibido: archivoRecibido,
               // La cotización no espera al nombre: si el cliente no lo dio, va el de su perfil de WhatsApp.
               nombre_cliente: args.nombre_cliente || contact.name || '',
@@ -1684,9 +1691,9 @@ async function runAIAgentResponse(contactId: string) {
     // Respuesta vieja: si mientras Gemini armaba esto llegó otro mensaje del cliente que no estaba en el
     // historial que leímos, esta respuesta ya no lo toma en cuenta. Se descarta y contesta la corrida de
     // ese mensaje (espera el candado y lee todo junto), en vez de mandar dos respuestas seguidas.
-    // Solo si no se usó ninguna herramienta: con herramientas ya hubo efectos (avisos, fotos) y la
-    // respuesta sale igual.
-    if (toolsUsed.length === 0) {
+    // Solo si las herramientas usadas no tuvieron efectos: con avisos al equipo, fotos o cotizaciones
+    // la respuesta sale igual. Buscar en el catálogo solo lee, así que también se puede descartar.
+    if (toolsUsed.every((t) => READ_ONLY_BOT_TOOLS.includes(t))) {
       const newest = await latestBotTriggerMessage(contactId).catch(() => null);
       if (newest && !recentMessages.some((m) => m.id === newest.id)) {
         console.warn(`[BOT] Respuesta descartada para ${contactId}: llegó un mensaje nuevo del cliente mientras se generaba.`);

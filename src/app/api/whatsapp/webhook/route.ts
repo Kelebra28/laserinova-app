@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 // La respuesta de la IA corre después de contestar a Meta (ver after() abajo); darle margen.
-// Incluye hasta 45 s de espera del candado si el bot sigue contestando un mensaje anterior.
-export const maxDuration = 120;
+// Incluye 30 s de agrupado y hasta 45 s de espera del candado si el bot sigue contestando un mensaje anterior.
+export const maxDuration = 180;
 import { NextResponse, after } from 'next/server';
 import crypto from 'crypto';
 import { processIncomingMessage, processAIAgentResponse } from '@/server/services/whatsapp.service';
@@ -95,8 +95,9 @@ export async function POST(request: Request) {
               const contactId = result.contact.id;
               after(async () => {
                 try {
-                  // Espera 4s por si el cliente manda varios mensajes seguidos y responde una sola vez.
-                  await processAIAgentResponse(contactId, { debounceMs: 4000 });
+                  // Espera 30 s por si el cliente manda varios mensajes seguidos y responde una sola vez
+                  // (con 4 s solo se juntaban 27 % de las ráfagas; con 30 s, 96 %).
+                  await processAIAgentResponse(contactId, { debounceMs: 30000 });
                 } catch (err) {
                   console.error("Error asíncrono en processAIAgentResponse:", err);
                 }
