@@ -4,6 +4,7 @@ import { workWeek } from '@/lib/periods';
 import { isAdminPhone, notifyAdmin } from './whatsapp.service';
 
 export const PENDING_PATH = '/dashboard/chats/pendientes';
+const SUMMARY_REMIND_WITHIN_MS = 19 * 60 * 60 * 1000;
 
 /**
  * Pendientes desde el arranque de la semana pasada (semanas de lunes a sábado; lo del domingo cuenta para el lunes).
@@ -44,6 +45,7 @@ export async function getPendingSummary() {
 export async function sendPendingSummary({ dryRun = false }: { dryRun?: boolean } = {}) {
   const { total, text } = await getPendingSummary();
   const sent = total > 0 && !dryRun;
-  if (sent) await notifyAdmin(text, PENDING_PATH);
+  // El de la tarde avisa si la ventana de 24 h se cierra antes del resumen de mañana (18 h después).
+  if (sent) await notifyAdmin(text, PENDING_PATH, { remindWithinMs: SUMMARY_REMIND_WITHIN_MS });
   return { sent, total, text };
 }

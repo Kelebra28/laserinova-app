@@ -1,5 +1,6 @@
 import { GoogleGenerativeAI, FunctionDeclaration, SchemaType } from '@google/generative-ai';
-import { shortAlert } from '@/lib/admin-alert';
+import { isKeepAlive, shortAlert } from '@/lib/admin-alert';
+import { WINDOW_MS } from '@/lib/whatsapp-window';
 import { prisma } from '@/lib/prisma';
 import { notificationEmitter } from '@/lib/notification-emitter';
 import { createQuickQuoteService } from '@/server/services/quote.service';
@@ -426,9 +427,36 @@ async function authorizePending(admin: AdminContact, quoteId: string) {
   }
 }
 
+/** El mensaje anterior del administrador (sin contar el que acaba de llegar) tiene más de 24 h: la ventana estaba cerrada. */
+async function catchUpIfWindowWasClosed(admin: AdminContact): Promise<boolean> {
+  const [, previous] = await prisma.whatsAppMessage.findMany({
+    where: { contactId: admin.id, direction: 'INBOUND', type: { not: 'REACTION' } },
+    orderBy: { timestamp: 'desc' },
+    take: 2,
+    select: { timestamp: true },
+  });
+  if (previous && Date.now() - previous.timestamp.getTime() < WINDOW_MS) return false;
+
+  const [summary, drafts] = await Promise.all([getPendingSummary(), getPendingQuotes(admin.id)]);
+  const lines = ['👋 Te pongo al día de lo que pasó mientras no podía escribirte:', ''];
+  if (drafts.length) lines.push(`📝 ${drafts.length} ${drafts.length === 1 ? 'borrador espera' : 'borradores esperan'} tu AUTORIZAR`, '');
+  lines.push(summary.text || NO_PENDING_MESSAGE);
+  await replyToAdmin(admin, lines.join('\n'));
+  return true;
+}
+
 /** Atiende un mensaje de texto de un administrador. Nunca lanza: cualquier falla se le avisa al propio administrador. */
 export async function handleAdminMessage(admin: AdminContact, text: string, replyToId?: string | null) {
   try {
+    // Si la ventana de 24 h estaba cerrada, los avisos de ese tiempo solo salieron por push: se le pone al día primero.
+    const caughtUp = await catchUpIfWindowWasClosed(admin);
+
+    // "ok", "hola", "👍"…: solo sirven para mantener abierta la ventana. Se contesta corto y sin gastar IA.
+    if (isKeepAlive(text)) {
+      if (!caughtUp) await replyToAdmin(admin, '👍 Listo, te sigo avisando por aquí.');
+      return;
+    }
+
     if (isSummaryCommand(text)) {
       const summary = await getPendingSummary();
       return await replyToAdmin(admin, summary.text || NO_PENDING_MESSAGE);
