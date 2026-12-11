@@ -8,19 +8,25 @@ import type { DashboardRange } from "@/types/dashboard";
 
 export const DASHBOARD_RANGES: { id: DashboardRange; label: string }[] = [
   { id: "today", label: "Hoy" },
-  { id: "7d", label: "7 días" },
-  { id: "30d", label: "30 días" },
-  { id: "month", label: "Este mes" },
+  // Etiquetas cortas: son cinco botones y deben caber en el celular. El nombre completo va en DASHBOARD_RANGE_LABELS.
+  { id: "week", label: "Semana" },
+  { id: "lastWeek", label: "Sem. pasada" },
+  { id: "month", label: "Mes" },
+  { id: "lastMonth", label: "Mes pasado" },
 ];
+
+/** Todos los periodos válidos (para validar lo que llega del cliente). */
+export const DASHBOARD_RANGE_IDS: DashboardRange[] = DASHBOARD_RANGES.map((r) => r.id);
 
 export const DASHBOARD_RANGE_LABELS: Record<DashboardRange, string> = {
   today: "Hoy",
-  "7d": "Últimos 7 días",
-  "30d": "Últimos 30 días",
+  week: "Esta semana (lun a sáb)",
+  lastWeek: "Semana pasada (lun a sáb)",
   month: "Este mes",
+  lastMonth: "Mes pasado",
 };
 
-export const DASHBOARD_DEFAULT_RANGE: DashboardRange = "30d";
+export const DASHBOARD_DEFAULT_RANGE: DashboardRange = "week";
 /** Cada refresco gasta CPU del plan de Vercel: no bajar sin revisar el consumo. */
 export const DASHBOARD_REFRESH_MS = 5 * 60_000;
 /** Al volver a la pestaña solo se vuelve a pedir si el dato ya tiene al menos esta edad. */
@@ -29,9 +35,10 @@ export const DASHBOARD_FOCUS_STALE_MS = 60_000;
 /** Texto de comparación según el periodo elegido. */
 export const COMPARISON_LABEL: Record<DashboardRange, string> = {
   today: "vs ayer",
-  "7d": "vs periodo anterior",
-  "30d": "vs periodo anterior",
-  month: "vs mes anterior",
+  week: "vs semana pasada a esta hora",
+  lastWeek: "vs la semana anterior",
+  month: "vs mes anterior a esta fecha",
+  lastMonth: "vs el mes anterior",
 };
 
 /* ───────────── Reglas de negocio (servidor) ───────────── */

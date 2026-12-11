@@ -6,6 +6,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { getDashboardStatsService } from "../services/dashboard.service";
 import { getDashboardOverviewService, type DashboardRange } from "../services/dashboard-overview.service";
+import { DASHBOARD_DEFAULT_RANGE, DASHBOARD_RANGE_IDS } from "@/constants/dashboard.constants";
 
 async function requireAuth() {
   const session = await getServerSession(authOptions);
@@ -29,7 +30,7 @@ export async function getDashboardStats() {
 export async function getDashboardOverview(range: DashboardRange) {
   try {
     await requireAuth();
-    const safe: DashboardRange = ["today", "7d", "30d", "month"].includes(range) ? range : "30d";
+    const safe: DashboardRange = DASHBOARD_RANGE_IDS.includes(range) ? range : DASHBOARD_DEFAULT_RANGE;
     const data = await getDashboardOverviewService(safe);
     return { success: true, data };
   } catch (error: any) {

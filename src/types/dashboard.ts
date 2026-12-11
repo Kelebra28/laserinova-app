@@ -4,7 +4,7 @@
  */
 import type { getDashboardStats } from "@/server/actions/dashboard.actions";
 
-export type DashboardRange = "today" | "7d" | "30d" | "month";
+export type DashboardRange = "today" | "week" | "lastWeek" | "month" | "lastMonth";
 
 export type { DashboardOverview } from "@/server/services/dashboard-overview.service";
 

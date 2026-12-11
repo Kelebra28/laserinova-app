@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { monthByNumber, ymdOf } from '@/lib/periods';
 import { FileText, TrendingUp, DollarSign, Download, CheckCircle, ArrowLeft, Calendar, Users, Package, Settings, FileSpreadsheet } from "lucide-react";
 import Link from "next/link";
 
@@ -29,16 +30,18 @@ export const dynamic = 'force-dynamic';
 export default async function ReportsPage(props: { searchParams: Promise<{ month?: string; year?: string; tab?: string }> }) {
   const searchParams = await props.searchParams;
   
-  const currentYear = new Date().getFullYear();
-  const currentMonth = new Date().getMonth() + 1;
+  // Mes y año de hoy en hora de CDMX (el servidor corre en UTC).
+  const todayMx = ymdOf(new Date());
+  const currentYear = Number(todayMx.slice(0, 4));
+  const currentMonth = Number(todayMx.slice(5, 7));
   
   const selectedYear = parseInt(searchParams.year || currentYear.toString());
   const selectedMonth = parseInt(searchParams.month || currentMonth.toString());
   const selectedTab = searchParams.tab || 'finanzas';
 
   // Rango de fechas
-  const startDate = new Date(selectedYear, selectedMonth - 1, 1);
-  const endDate = new Date(selectedYear, selectedMonth, 0, 23, 59, 59, 999);
+  // Mes de calendario en hora de CDMX: del día 1 a las 00:00 al último día a las 23:59.
+  const { start: startDate, end: endDate } = monthByNumber(selectedYear, selectedMonth);
 
   const quotes = await prisma.quote.findMany({
     where: {

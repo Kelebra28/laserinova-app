@@ -1,4 +1,6 @@
 import { GoogleGenerativeAI, FunctionDeclaration, SchemaType } from '@google/generative-ai';
+import { isKeepAlive, shortAlert } from '@/lib/admin-alert';
+import { WINDOW_MS } from '@/lib/whatsapp-window';
 import { prisma } from '@/lib/prisma';
 import { notificationEmitter } from '@/lib/notification-emitter';
 import { createQuickQuoteService } from '@/server/services/quote.service';
@@ -366,16 +368,12 @@ export async function proposeAutoDraft(params: {
   // Borrador parcial (sin archivo): NO queda pendiente de AUTORIZAR, para que no se mande al cliente
   // una cotización sin corte/grabado. El administrador la completa desde el CRM cuando llegue el archivo.
   if (pricing.materialOnly) {
+    // Aviso corto: el detalle completo (descripción, merma, costo) está en la cotización.
     const partial = [
-      `🧱 *Borrador PARCIAL ${quote.folio}* para ${clientName} (+${contact.phone})`,
-      `Proyecto: ${params.project}`,
-      `• ${conceptDescription}`,
-      `• Solo material (rectángulo completo + merma, margen ${pricing.marginPct}%): ${qty} pzas × ${money(unit)} = ${money(subtotal)} + IVA ${money(tax)}`,
-      `Costo de material: ${money(pricing.realCost)}`,
-      '',
-      `El cliente aún no manda su archivo, así que NO incluye corte ni grabado (son por tiempo). Cuando llegue, súmalos desde el CRM. Este borrador no se puede autorizar por WhatsApp.`,
+      `🧱 *Borrador parcial ${quote.folio}* · ${shortAlert(clientName, 30)}`,
+      `${qty} pzas · ${work}: ${money(subtotal)} + IVA`,
+      `Falta su archivo para sumar corte o grabado. No se autoriza por WhatsApp.`,
       `Completar: ${quoteLink(quoteId)}`,
-      `Chat: ${params.chatLink}`,
     ].join('\n');
     for (const a of admins) {
       const saved = await prisma.whatsAppMessage.create({
@@ -387,18 +385,13 @@ export async function proposeAutoDraft(params: {
     return { quoteId, folio: quote.folio };
   }
 
+  // Aviso corto: lo necesario para decidir. Descripción, minutos de máquina y diseño están en la cotización.
   const text = [
-    `📝 *Borrador ${quote.folio}* para ${clientName} (+${contact.phone})`,
-    `Proyecto: ${params.project}`,
-    `• ${conceptDescription}`,
-    `• ${qty} pzas × ${money(unit)} = ${money(subtotal)} + IVA ${money(tax)}`,
-    `*Total: ${money(total)}*`,
-    `Costo real: ${money(pricing.realCost)} · margen ${pricing.marginPct}% · ${pricing.timeMinPerPiece} min de máquina por pieza`,
-    `Diseño del cliente: ${params.designIncluded ? 'sí' : 'no'}`,
-    '',
-    `El precio lo calculó el bot, revísalo. Responde *AUTORIZAR ${quote.folio}* y se la mando al cliente, o *CANCELAR ${quote.folio}* para descartarla.`,
-    `Para cambiarla: ${quoteLink(quoteId)}`,
-    `Chat: ${params.chatLink}`,
+    `📝 *Borrador ${quote.folio}* · ${shortAlert(clientName, 30)}`,
+    `${qty} pzas · ${work}`,
+    `*Total ${money(total)}* · costo ${money(pricing.realCost)} (margen ${pricing.marginPct}%)`,
+    `Responde *AUTORIZAR ${quote.folio}* o *CANCELAR ${quote.folio}*`,
+    `Revisar: ${quoteLink(quoteId)}`,
   ].join('\n');
 
   // El marcador va antes del aviso: aunque el WhatsApp falle, el borrador queda autorizable.
@@ -434,9 +427,36 @@ async function authorizePending(admin: AdminContact, quoteId: string) {
   }
 }
 
+/** El mensaje anterior del administrador (sin contar el que acaba de llegar) tiene más de 24 h: la ventana estaba cerrada. */
+async function catchUpIfWindowWasClosed(admin: AdminContact): Promise<boolean> {
+  const [, previous] = await prisma.whatsAppMessage.findMany({
+    where: { contactId: admin.id, direction: 'INBOUND', type: { not: 'REACTION' } },
+    orderBy: { timestamp: 'desc' },
+    take: 2,
+    select: { timestamp: true },
+  });
+  if (previous && Date.now() - previous.timestamp.getTime() < WINDOW_MS) return false;
+
+  const [summary, drafts] = await Promise.all([getPendingSummary(), getPendingQuotes(admin.id)]);
+  const lines = ['👋 Te pongo al día de lo que pasó mientras no podía escribirte:', ''];
+  if (drafts.length) lines.push(`📝 ${drafts.length} ${drafts.length === 1 ? 'borrador espera' : 'borradores esperan'} tu AUTORIZAR`, '');
+  lines.push(summary.text || NO_PENDING_MESSAGE);
+  await replyToAdmin(admin, lines.join('\n'));
+  return true;
+}
+
 /** Atiende un mensaje de texto de un administrador. Nunca lanza: cualquier falla se le avisa al propio administrador. */
 export async function handleAdminMessage(admin: AdminContact, text: string, replyToId?: string | null) {
   try {
+    // Si la ventana de 24 h estaba cerrada, los avisos de ese tiempo solo salieron por push: se le pone al día primero.
+    const caughtUp = await catchUpIfWindowWasClosed(admin);
+
+    // "ok", "hola", "👍"…: solo sirven para mantener abierta la ventana. Se contesta corto y sin gastar IA.
+    if (isKeepAlive(text)) {
+      if (!caughtUp) await replyToAdmin(admin, '👍 Listo, te sigo avisando por aquí.');
+      return;
+    }
+
     if (isSummaryCommand(text)) {
       const summary = await getPendingSummary();
       return await replyToAdmin(admin, summary.text || NO_PENDING_MESSAGE);

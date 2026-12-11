@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { monthByNumber, ymdOf } from '@/lib/periods';
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -29,11 +30,13 @@ export default async function FinanceHistoryPage({
 
   const now = new Date();
   const resolvedParams = await searchParams;
-  const currentMonth = resolvedParams.month ? parseInt(resolvedParams.month, 10) : now.getMonth();
-  const currentYear = resolvedParams.year ? parseInt(resolvedParams.year, 10) : now.getFullYear();
+  // Mes (0-11) y año de hoy en hora de CDMX (el servidor corre en UTC).
+  const todayMx = ymdOf(now);
+  const currentMonth = resolvedParams.month ? parseInt(resolvedParams.month, 10) : Number(todayMx.slice(5, 7)) - 1;
+  const currentYear = resolvedParams.year ? parseInt(resolvedParams.year, 10) : Number(todayMx.slice(0, 4));
 
-  const startDate = new Date(currentYear, currentMonth, 1);
-  const endDate = new Date(currentYear, currentMonth + 1, 0, 23, 59, 59);
+  // Mes de calendario en hora de CDMX: del día 1 a las 00:00 al último día a las 23:59.
+  const { start: startDate, end: endDate } = monthByNumber(currentYear, currentMonth + 1);
 
   // ── FinancialTransaction KPIs ────────────────────────────
   const transactions = await prisma.financialTransaction.findMany({

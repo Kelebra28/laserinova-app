@@ -60,14 +60,15 @@ function localDay(date: Date): Date {
 
 const fmt = (d: Date, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', ...opts }).format(d);
 
-/** Mes → semana (lunes a domingo), de lo más nuevo a lo más viejo o al revés. Una semana a caballo se parte entre los dos meses. */
+/** Mes → semana (lunes a sábado; lo del domingo cuenta para el lunes siguiente), de lo más nuevo a lo más viejo o al revés. Una semana a caballo se parte entre los dos meses. */
 export function groupByMonthAndWeek(rows: WhatsAppQuoteRow[], oldestFirst = false): MonthGroup[] {
   const months: MonthGroup[] = [];
   const direction = oldestFirst ? -1 : 1;
   for (const row of [...rows].sort((a, b) => direction * (b.date.getTime() - a.date.getTime()))) {
     const day = localDay(row.date);
     const monthKey = day.toISOString().slice(0, 7);
-    const monday = new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * DAY);
+    const wd = (day.getUTCDay() + 6) % 7; // 0 = lunes … 6 = domingo
+    const monday = new Date(day.getTime() + (wd === 6 ? DAY : -wd * DAY));
     const weekKey = monday.toISOString().slice(0, 10);
 
     let month = months.find((m) => m.key === monthKey);
@@ -78,7 +79,7 @@ export function groupByMonthAndWeek(rows: WhatsAppQuoteRow[], oldestFirst = fals
     let week = month.weeks.find((w) => w.key === weekKey);
     if (!week) {
       const short: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
-      week = { key: weekKey, label: `Semana del ${fmt(monday, short)} al ${fmt(new Date(monday.getTime() + 6 * DAY), short)}`, rows: [] };
+      week = { key: weekKey, label: `Semana del ${fmt(monday, short)} al ${fmt(new Date(monday.getTime() + 5 * DAY), short)}`, rows: [] };
       month.weeks.push(week);
     }
     week.rows.push(row);

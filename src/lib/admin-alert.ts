@@ -1,20 +1,29 @@
 // Lógica pura de los avisos por WhatsApp a los administradores (sin BD ni envíos).
+// Solo se manda texto libre dentro de la ventana de 24 h, que es gratis; nunca plantillas, que Meta cobra.
 
-/** La variable de la plantilla se recorta aquí: Meta limita el tamaño del cuerpo completo. */
-export const TEMPLATE_VAR_MAX_CHARS = 900;
+/** Los avisos al administrador caben en un vistazo: el motivo o la duda va en una línea corta. */
+export const ALERT_REASON_MAX_CHARS = 90;
 
-/** Lo que no se puede perder al recortar: las ligas y cómo autorizar un borrador. */
-const KEY_LINE = /https?:\/\/|AUTORIZAR|Cita este mensaje/;
+export function shortAlert(text: unknown, max: number = ALERT_REASON_MAX_CHARS): string {
+  const clean = String(text ?? '').replace(/\s+/g, ' ').trim();
+  return clean.length > max ? `${clean.slice(0, max - 1).trim()}…` : clean;
+}
+
+/** Si la ventana de 24 h se cierra antes de esto, el aviso lleva el recordatorio para que el administrador escriba. */
+export const ADMIN_REMIND_WITHIN_MS = 4 * 60 * 60 * 1000;
+
+/** Línea al final del aviso. Un mensaje cualquiera reabre la ventana; una reacción no cuenta. */
+export function windowReminder(remainingMs: number): string {
+  const hours = Math.max(1, Math.round(remainingMs / 3_600_000));
+  return `⏳ En ${hours} h dejo de poder escribirte gratis. Mándame un "hola" para seguir recibiendo avisos.`;
+}
 
 /**
- * Convierte un aviso en la variable de la plantilla: las variables no admiten saltos de línea ni más de
- * 3 espacios seguidos. Si no cabe, las líneas clave suben después del título para que sobrevivan al recorte.
+ * Saludos y agradecimientos que solo mantienen abierta la ventana. Ojo: "ok", "sí", "va" y "dale" NO van aquí,
+ * porque con un borrador pendiente autorizan y lo mandan al cliente.
  */
-export function toTemplateVariable(text: string, max: number = TEMPLATE_VAR_MAX_CHARS): string {
-  const lines = text.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
-  const full = lines.join(' | ');
-  if (full.length <= max) return full;
-  const [title, ...rest] = lines;
-  const ordered = [title, ...rest.filter((l) => KEY_LINE.test(l)), ...rest.filter((l) => !KEY_LINE.test(l))].join(' | ');
-  return ordered.length <= max ? ordered : `${ordered.slice(0, max - 1)}…`;
+const KEEP_ALIVE = /^(hola|holi|buenas|buen d[ií]a|buenos d[ií]as|buenas tardes|buenas noches|gracias|muchas gracias|listo|enterado|👍(🏻|🏼|🏽|🏾|🏿)?|👌|🙏)[\s!.¡]*$/i;
+
+export function isKeepAlive(text: string): boolean {
+  return KEEP_ALIVE.test(text.trim());
 }
