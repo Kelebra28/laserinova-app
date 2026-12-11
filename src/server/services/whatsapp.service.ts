@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { WINDOW_MS, windowState } from '@/lib/whatsapp-window';
-import { toTemplateVariable } from '@/lib/admin-alert';
+import { shortAlert, toTemplateVariable } from '@/lib/admin-alert';
 import { REPLY_HINT } from '@/lib/doubt-reply';
 import { saveDoubtRefs } from '@/server/services/doubt-ref.service';
 import fs from 'fs';
@@ -207,34 +207,6 @@ function conversationPath(contactId: string) {
 export function conversationLink(contactId: string) {
   const base = (process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || 'https://app.laserinova.com').replace(/\/$/, '');
   return `${base}/dashboard/chats?c=${contactId}`;
-}
-
-/** Resumen corto de la conversación para el aviso al administrador; si falla devuelve null. */
-async function quickConversationSummary(contactId: string): Promise<string | null> {
-  try {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) return null;
-
-    const messages = await prisma.whatsAppMessage.findMany({
-      where: { contactId, type: 'TEXT' },
-      orderBy: { timestamp: 'desc' },
-      take: 25,
-    });
-    const transcript = messages
-      .reverse()
-      .map(m => `${m.direction === 'INBOUND' ? 'Cliente' : 'Bot'}: ${m.content}`)
-      .join('\n');
-    if (!transcript.trim()) return null;
-
-    const model = new GoogleGenerativeAI(apiKey).getGenerativeModel({ model: 'gemini-3.5-flash' });
-    const result = await model.generateContent(
-      `Resume en máximo 4 líneas cortas, en español y sin Markdown, esta conversación de un cliente con el bot de Laser Inova (corte y grabado láser, impresión). Indica qué quiere el cliente y qué falta por resolver.\n\n${transcript}`
-    );
-    return result.response.text().trim();
-  } catch (e) {
-    console.warn('No se pudo generar el resumen para el aviso:', e);
-    return null;
-  }
 }
 
 /** Se da por cerrada la ventana un poco antes: un texto libre mandado al filo se puede perder. */
@@ -692,11 +664,10 @@ async function reportBotFailure(contact: { id: string; name: string | null; phon
     });
 
     await notifyAdmin(
+      // El detalle del error queda en la nota interna del chat; el aviso solo dice qué hacer.
       [
-        `⚠️ El bot dejó de funcionar con ${contact.name || 'un cliente'}`,
-        `Tel: +${contact.phone}`,
-        `No pudo contestar su último mensaje y el cliente NO recibió ningún aviso. Contéstale tú desde el CRM.`,
-        `Error: ${detail}`,
+        `⚠️ El bot no pudo contestarle a ${contact.name || 'un cliente'}. Contéstale tú.`,
+        conversationLink(contact.id),
       ].join('\n'),
       '/dashboard/chats'
     );
@@ -1166,16 +1137,13 @@ async function runAIAgentResponse(contactId: string) {
       }
 
       if (!contact.name?.includes("Simulador")) {
-        const summary = await quickConversationSummary(contact.id);
+        // Aviso corto: quién, qué duda y la liga. El contexto completo está en el chat.
         const sent = await notifyAdmin(
           [
-            `❓ ${contact.name || 'Un cliente'} tiene una duda que el bot no pudo resolver`,
+            `❓ ${contact.name || 'Un cliente'}: ${shortAlert(duda)}`,
             REPLY_HINT,
-            `Tel: +${contact.phone}`,
-            `Duda: ${duda}`,
-            summary ? `\nResumen:\n${summary}` : '',
-            `\nResponder en el chat: ${conversationLink(contact.id)}`,
-          ].filter(Boolean).join('\n'),
+            conversationLink(contact.id),
+          ].join('\n'),
           conversationPath(contact.id)
         ).catch((e) => { console.error('Error avisando duda al equipo:', e); return []; });
         await saveDoubtRefs(sent, { doubtId: `${contact.id.slice(0, 8)}-${Date.now()}`, clientContactId: contact.id, doubt: String(duda) });
@@ -1260,16 +1228,12 @@ async function runAIAgentResponse(contactId: string) {
             }
 
             if (!contact.name?.includes("Simulador")) {
-              const summary = await quickConversationSummary(contact.id);
               const sent = await notifyAdmin(
                 [
-                  `🔔 ${contact.name || 'Un cliente'} necesita atención humana`,
+                  `🔔 ${contact.name || 'Un cliente'} quiere hablar con alguien: ${shortAlert(args.motivo)}`,
                   REPLY_HINT,
-                  `Tel: +${contact.phone}`,
-                  `Motivo: ${args.motivo}`,
-                  summary ? `\nResumen:\n${summary}` : '',
-                  `\nAbrir chat: ${conversationLink(contact.id)}`,
-                ].filter(Boolean).join('\n'),
+                  conversationLink(contact.id),
+                ].join('\n'),
                 conversationPath(contact.id)
               );
               await saveDoubtRefs(sent, { doubtId: `${contact.id.slice(0, 8)}-${Date.now()}`, clientContactId: contact.id, doubt: String(args.motivo || '') });
@@ -1527,7 +1491,7 @@ async function runAIAgentResponse(contactId: string) {
               await notificationEmitter.emit('whatsapp_message', { message: note, contact });
               if (!contact.name?.includes('Simulador')) {
                 await notifyAdmin(
-                  [`💡 ${contact.name || 'Un cliente'} parece haber ${label} la cotización ${pendingQuote.folio}`, `Dijo: «${String(args.motivo || '').slice(0, 200)}»`, `Confírmalo en el chat: ${conversationLink(contact.id)}`].join('\n'),
+                  [`💡 ${contact.name || 'Un cliente'} parece que ${label} la ${pendingQuote.folio}. Confírmalo:`, conversationLink(contact.id)].join('\n'),
                   conversationPath(contact.id)
                 ).catch((e) => console.error('Error avisando sugerencia de cotización:', e));
               }
@@ -1624,7 +1588,7 @@ async function runAIAgentResponse(contactId: string) {
               }
             }
             if (!draftSent) {
-              await notifyAdmin(`${chalanResult.adminAlertMsg}\n\nAbrir chat: ${conversationLink(contact.id)}`, conversationPath(contact.id));
+              await notifyAdmin(`${chalanResult.adminAlertMsg}\n${conversationLink(contact.id)}`, conversationPath(contact.id));
             }
           } else {
             console.log("[SIMULADOR] Alerta de cotización al admin simulada:", chalanResult.adminAlertMsg);

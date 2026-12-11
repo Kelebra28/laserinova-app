@@ -304,20 +304,11 @@ export async function executeChalanEstimate(
   const quotePayload = `|||${encodeURIComponent(JSON.stringify(quoteData))}|||`;
 
   // 8. Alerta de WhatsApp para el administrador
-  const adminAlertMsg = `🚨 *Nueva Solicitud de Cotización* 🚨
-Cliente: ${contact.name || contact.phone} (${contact.phone})
-Proyecto: ${input.project_name}
-Material: ${input.material}
-Grosor: ${input.grosor || "N/A"}
-Ancho: ${input.ancho_cm} cm
-Alto: ${input.alto_cm} cm
-Cantidad: ${input.cantidad}
-Diseño: ${input.diseno_incluido ? "Sí" : "No"}
-
-🤖 *Estimación Previa del Chalán:*
-${cleanEstimate}
-
-_Para responder, busca este cliente en el CRM o comunícate con él directamente._`;
+  // Aviso corto (solo sale si no se pudo armar el borrador): qué pide y cuántas. La estimación está en el chat.
+  const adminAlertMsg = [
+    `🚨 *Cotización por hacer* · ${contact.name || `+${contact.phone}`}`,
+    `${input.cantidad} pzas · ${input.material}${input.grosor ? ` ${input.grosor}` : ""}, ${input.ancho_cm} × ${input.alto_cm} cm`,
+  ].join("\n");
 
   return {
     cleanEstimate,

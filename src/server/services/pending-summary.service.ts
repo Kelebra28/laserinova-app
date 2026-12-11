@@ -1,13 +1,16 @@
 import { prisma } from '@/lib/prisma';
 import { buildSummaryMessage, classifyContact, sortByOldest, type PendingItem } from '@/lib/pending-summary';
+import { workWeek } from '@/lib/periods';
 import { isAdminPhone, notifyAdmin } from './whatsapp.service';
 
-/** Solo se revisan conversaciones con movimiento reciente: lo más viejo ya no es un pendiente accionable. */
-const LOOKBACK_DAYS = 14;
 export const PENDING_PATH = '/dashboard/chats/pendientes';
 
-export async function getPendingItems(): Promise<PendingItem[]> {
-  const since = new Date(Date.now() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
+/**
+ * Pendientes desde el arranque de la semana pasada (semanas de lunes a sábado; lo del domingo cuenta para el lunes).
+ * Lo más viejo ya no es un pendiente accionable.
+ */
+export async function getPendingItems(now = new Date()): Promise<PendingItem[]> {
+  const since = workWeek(now, -1).start;
   const contacts = await prisma.whatsAppContact.findMany({
     where: { archived: false, messages: { some: { timestamp: { gte: since } } } },
     select: {
@@ -25,12 +28,16 @@ export async function getPendingItems(): Promise<PendingItem[]> {
   return sortByOldest(items.filter((i): i is PendingItem => i !== null));
 }
 
-/** Arma el texto del resumen sin mandarlo. Sin pendientes, el texto viene vacío. */
+/** Arma el texto del resumen de la semana sin mandarlo. Sin pendientes, el texto viene vacío. */
 export async function getPendingSummary() {
-  const items = await getPendingItems();
-  if (items.length === 0) return { total: 0, text: '' };
+  const now = new Date();
+  const all = await getPendingItems(now);
+  const weekStart = workWeek(now).start;
+  const thisWeek = all.filter((i) => i.since >= weekStart);
+  const olderCount = all.length - thisWeek.length;
+  if (all.length === 0) return { total: 0, text: '' };
   const base = (process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || 'https://app.laserinova.com').replace(/\/$/, '');
-  return { total: items.length, text: buildSummaryMessage(items, { now: new Date(), link: `${base}${PENDING_PATH}` }) };
+  return { total: all.length, text: buildSummaryMessage(thisWeek, { now, link: `${base}${PENDING_PATH}`, olderCount }) };
 }
 
 /** Arma el resumen y, salvo en modo prueba, lo manda a los administradores (WhatsApp y push). */

@@ -39,6 +39,7 @@ import {
   type PendingGroupKey,
 } from "@/constants/dashboard.constants";
 import type { DashboardRange } from "@/types/dashboard";
+import { calendarMonth, weekMondayOf, workWeek } from "@/lib/periods";
 
 export type { DashboardRange };
 
@@ -86,15 +87,17 @@ function windows(range: DashboardRange, now: Date): { cur: Window; prev: Window 
     const elapsed = now.getTime() - start.getTime();
     return { cur: { start, end: now }, prev: { start: new Date(start.getTime() - DAY), end: new Date(start.getTime() - DAY + elapsed) } };
   }
-  if (range === "month") {
-    const start = startOfDay(`${today.slice(0, 7)}-01`);
-    const prevMonthStart = startOfDay(`${addDaysYmd(`${today.slice(0, 7)}-01`, -1).slice(0, 7)}-01`);
-    const elapsed = now.getTime() - start.getTime();
-    return { cur: { start, end: now }, prev: { start: prevMonthStart, end: new Date(prevMonthStart.getTime() + elapsed) } };
+  // Semana de trabajo de lunes a sábado (lo del domingo cuenta para el lunes) y mes de calendario, en hora de CDMX.
+  // El periodo en curso se compara contra el anterior hasta el mismo punto; uno ya cerrado, contra el anterior completo.
+  if (range === "week" || range === "month") {
+    const cur = range === "week" ? workWeek(now) : calendarMonth(now);
+    const prev = range === "week" ? workWeek(now, -1) : calendarMonth(now, 1);
+    const elapsed = now.getTime() - cur.start.getTime();
+    return { cur: { start: cur.start, end: now }, prev: { start: prev.start, end: new Date(Math.min(prev.end.getTime(), prev.start.getTime() + elapsed)) } };
   }
-  const days = range === "7d" ? 7 : 30;
-  const start = startOfDay(addDaysYmd(today, -(days - 1)));
-  return { cur: { start, end: now }, prev: { start: new Date(start.getTime() - days * DAY), end: start } };
+  const cur = range === "lastWeek" ? workWeek(now, -1) : calendarMonth(now, 1);
+  const prev = range === "lastWeek" ? workWeek(now, -2) : calendarMonth(now, 2);
+  return { cur: { start: cur.start, end: cur.end }, prev: { start: prev.start, end: prev.end } };
 }
 
 type Row = { id: string; contactId: string; direction: string; timestamp: Date };
@@ -220,16 +223,8 @@ export async function getDashboardOverviewService(range: DashboardRange) {
 
   const dayMap = new Map<string, Bucket>();
   for (let i = SERIES_DAYS - 1; i >= 0; i--) dayMap.set(addDaysYmd(today, -i), newBucket());
-  const mondayCache = new Map<string, string>();
-  const mondayOf = (ymd: string) => {
-    let m = mondayCache.get(ymd);
-    if (!m) {
-      const wd = WEEKDAYS.indexOf(hourFmt.formatToParts(startOfDay(ymd)).find((p) => p.type === "weekday")?.value || "Mon");
-      m = addDaysYmd(ymd, -Math.max(wd, 0));
-      mondayCache.set(ymd, m);
-    }
-    return m;
-  };
+  // Semanas de lunes a sábado: el domingo se suma a la semana que arranca al día siguiente.
+  const mondayOf = weekMondayOf;
   const weekMap = new Map<string, Bucket>();
   const thisMonday = mondayOf(today);
   for (let i = SERIES_WEEKS - 1; i >= 0; i--) weekMap.set(addDaysYmd(thisMonday, -7 * i), newBucket());

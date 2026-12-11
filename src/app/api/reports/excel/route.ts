@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { monthByNumber, ymdOf } from '@/lib/periods';
 import { prisma } from '@/lib/prisma';
 import ExcelJS from 'exceljs';
 import { guardApi } from "@/lib/api-auth";
@@ -11,12 +12,13 @@ export async function GET(request: Request) {
 
   try {
     const { searchParams } = new URL(request.url);
-    const month = parseInt(searchParams.get('month') || (new Date().getMonth() + 1).toString());
-    const year = parseInt(searchParams.get('year') || new Date().getFullYear().toString());
+    const todayMx = ymdOf(new Date());
+    const month = parseInt(searchParams.get('month') || String(Number(todayMx.slice(5, 7))));
+    const year = parseInt(searchParams.get('year') || todayMx.slice(0, 4));
     const tab = searchParams.get('tab') || 'finanzas';
 
-    const startDate = new Date(year, month - 1, 1);
-    const endDate = new Date(year, month, 0, 23, 59, 59, 999);
+    // Mes completo en hora de CDMX.
+    const { start: startDate, end: endDate } = monthByNumber(year, month);
 
     const quotes = await prisma.quote.findMany({
       where: {

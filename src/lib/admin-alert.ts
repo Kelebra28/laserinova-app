@@ -1,5 +1,13 @@
 // Lógica pura de los avisos por WhatsApp a los administradores (sin BD ni envíos).
 
+/** Los avisos al administrador caben en un vistazo: el motivo o la duda va en una línea corta. */
+export const ALERT_REASON_MAX_CHARS = 90;
+
+export function shortAlert(text: unknown, max: number = ALERT_REASON_MAX_CHARS): string {
+  const clean = String(text ?? '').replace(/\s+/g, ' ').trim();
+  return clean.length > max ? `${clean.slice(0, max - 1).trim()}…` : clean;
+}
+
 /** La variable de la plantilla se recorta aquí: Meta limita el tamaño del cuerpo completo. */
 export const TEMPLATE_VAR_MAX_CHARS = 900;
 

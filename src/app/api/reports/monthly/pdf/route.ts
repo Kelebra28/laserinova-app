@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from "next/server";
+import { monthByNumber } from '@/lib/periods';
 import { prisma } from "@/lib/prisma";
 import { generateMonthlyReportPDF } from "@/lib/pdf";
 import { guardApi } from "@/lib/api-auth";
@@ -18,8 +19,8 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const startDate = new Date(year, month - 1, 1);
-    const endDate = new Date(year, month, 0);
+    // Mes completo en hora de CDMX (antes se quedaba fuera el último día).
+    const { start: startDate, end: endDate } = monthByNumber(year, month);
 
     const quotes = await prisma.quote.findMany({
       where: {

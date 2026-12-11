@@ -106,39 +106,40 @@ export function isSummaryCommand(text: string): boolean {
   return SUMMARY_COMMAND.test(clean);
 }
 
-export const NO_PENDING_MESSAGE = '✅ No hay pendientes por contestar en los últimos 14 días.';
+export const NO_PENDING_MESSAGE = '✅ No hay pendientes por contestar esta semana.';
 
-/** Texto de WhatsApp admite 4096 caracteres. */
-export const SUMMARY_MAX_CHARS = 3800;
-/** En el mensaje van solo los más antiguos de cada grupo; la lista completa está en la liga. */
-export const SUMMARY_MAX_PER_GROUP = 5;
+/** En el mensaje van solo unos cuantos nombres; la lista completa está en la liga. */
+export const SUMMARY_TOP = 3;
+const NAME_MAX = 24;
+
+const SHORT_LABEL: Record<PendingKind, { one: string; many: string; line: string }> = {
+  waiting: { one: 'espera', many: 'esperan', line: 'espera respuesta' },
+  quote: { one: 'cotización', many: 'cotizaciones', line: 'cotización' },
+  doubt: { one: 'duda', many: 'dudas', line: 'duda' },
+};
+
+const shortName = (name: string) => (name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1).trim()}…` : name);
 
 /**
- * Mensaje para los administradores. La liga va en la segunda línea para que sobreviva si WhatsApp lo manda
- * como plantilla (que se recorta). Los grupos van en orden de urgencia, con los que más llevan esperando primero.
+ * Mensaje corto para los administradores: cuántos hay esta semana (lunes a sábado), los 3 más urgentes y la liga.
+ * La liga va en la segunda línea para que sobreviva si WhatsApp lo manda como plantilla (que se recorta).
+ * Lo que quedó de la semana pasada solo se cuenta, para no perderlo sin llenar el mensaje.
  */
-export function buildSummaryMessage(items: PendingItem[], opts: { now: Date; link: string; maxChars?: number }): string {
-  const max = opts.maxChars ?? SUMMARY_MAX_CHARS;
-  const groups = PENDING_GROUPS.map((g) => ({ ...g, all: sortByOldest(items.filter((i) => i.kind === g.kind)), shown: [] as string[] }))
-    .filter((g) => g.all.length > 0);
+export function buildSummaryMessage(
+  items: PendingItem[],
+  opts: { now: Date; link: string; olderCount?: number },
+): string {
+  const lines = [`📋 Pendientes de esta semana: ${items.length}`, `Ver todo: ${opts.link}`];
+  const counts = PENDING_GROUPS.map((g) => ({ ...g, n: items.filter((i) => i.kind === g.kind).length })).filter((g) => g.n > 0);
+  if (counts.length) lines.push(counts.map((g) => `${g.icon} ${g.n} ${g.n === 1 ? SHORT_LABEL[g.kind].one : SHORT_LABEL[g.kind].many}`).join(' · '));
 
-  const header = [`📋 Pendientes por contestar: ${items.length}`, `Ver todos: ${opts.link}`];
-  const render = () =>
-    [
-      ...header,
-      ...groups.flatMap((g) => {
-        const rest = g.all.length - g.shown.length;
-        return ['', `${g.icon} ${g.label} (${g.all.length})`, ...g.shown, ...(rest > 0 ? [`…y ${rest} más en la liga`] : [])];
-      }),
-    ].join('\n');
-
-  // Grupo por grupo en orden de urgencia: los urgentes se llenan primero.
-  for (const g of groups) {
-    for (const item of g.all.slice(0, SUMMARY_MAX_PER_GROUP)) {
-      const detail = g.kind === 'quote' ? '' : ` · ${item.detail}`;
-      g.shown.push(`• ${item.name} · ${formatPhone(item.phone)} · ${formatAge(item.since, opts.now)}${detail}`);
-      if (render().length > max) { g.shown.pop(); break; }
-    }
+  // Urgencia: primero quien espera respuesta, luego dudas, luego cotizaciones; dentro de cada una, el que lleva más tiempo.
+  const order: PendingKind[] = ['waiting', 'doubt', 'quote'];
+  const top = order.flatMap((k) => sortByOldest(items.filter((i) => i.kind === k))).slice(0, SUMMARY_TOP);
+  if (top.length) {
+    lines.push('', 'Lo más urgente:');
+    for (const i of top) lines.push(`• ${shortName(i.name)} – ${SHORT_LABEL[i.kind].line}, ${formatAge(i.since, opts.now)}`);
   }
-  return render();
+  if (opts.olderCount) lines.push('', `➕ ${opts.olderCount} sin atender de la semana pasada`);
+  return lines.join('\n');
 }
