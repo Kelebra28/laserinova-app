@@ -369,7 +369,7 @@ export async function extractQuoteDataAction(contactId: string) {
     const transcript = messages
       .reverse()
       .map(m => {
-        const text = m.content || (m.type === 'IMAGE' ? '[imagen]' : m.type === 'AUDIO' ? '[audio]' : m.type === 'DOCUMENT' ? '[documento]' : '');
+        const text = m.content || (m.type === 'IMAGE' ? '[imagen]' : m.type === 'AUDIO' ? '[audio]' : m.type === 'DOCUMENT' ? '[documento]' : m.type === 'VIDEO' ? '[video]' : '');
         return text ? `${m.direction === 'INBOUND' ? 'Cliente' : 'Asesor/Bot'}: ${text}` : '';
       })
       .filter(Boolean)

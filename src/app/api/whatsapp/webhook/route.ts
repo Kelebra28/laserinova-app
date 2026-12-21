@@ -8,6 +8,7 @@ import { processIncomingMessage, processAIAgentResponse } from '@/server/service
 import { handleAdminMessage } from '@/server/services/whatsapp-admin.service';
 import { notificationEmitter } from '@/lib/notification-emitter';
 import { prisma } from '@/lib/prisma';
+import { BOT_TRIGGER_TYPES } from '@/lib/whatsapp-rich-messages';
 
 const VERIFY_TOKEN = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN;
 
@@ -89,7 +90,7 @@ export async function POST(request: Request) {
                 });
               }
             // IA: Responder si botMode está activado
-            } else if (result.contact?.botMode && !result.skipBot && ['TEXT', 'IMAGE', 'AUDIO', 'DOCUMENT'].includes(result.message?.type)) {
+            } else if (result.contact?.botMode && !result.skipBot && BOT_TRIGGER_TYPES.includes(result.message?.type)) {
               // Llamar al servicio especializado de IA de WhatsApp
               // En Vercel la función se congela al responder; after() la mantiene viva hasta terminar.
               const contactId = result.contact.id;
@@ -104,7 +105,7 @@ export async function POST(request: Request) {
               });
             }
           } else if (result.type === 'status') {
-            await notificationEmitter.emit('whatsapp_status_update', result.data);
+            for (const status of result.data ?? []) await notificationEmitter.emit('whatsapp_status_update', status);
           }
         }
       }
