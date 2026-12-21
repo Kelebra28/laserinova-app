@@ -13,6 +13,7 @@ import { getSecretarySystemPrompt } from '@/lib/agents/secretary/prompt';
 import { getRelevantRules } from '@/lib/agents/secretary/knowledge-base';
 import { executeChalanEstimate } from '@/lib/agents/chalan';
 import { sendPushToAdmins } from '@/lib/push';
+import { BOT_TRIGGER_TYPES, buildContactsMessage, buildLocationMessage, statusesReplaceableBy } from '@/lib/whatsapp-rich-messages';
 import { generateQuotePDF } from '@/lib/pdf';
 import { resolveProductUnitPrice, modelCostKey } from '@/lib/calculations';
 import { productSpecs, productSpecsLines } from '@/lib/product-specs';
@@ -346,15 +347,22 @@ export async function processIncomingMessage(entry: any) {
   const messages = changes.messages;
   const contacts = changes.contacts;
 
-  // Manejar estado de mensajes (leído, entregado)
+  // Estados de entrega/lectura. Meta puede mandar varios juntos y desordenados: se procesan todos y
+  // nunca se baja de estado (un "entregado" atrasado no quita las palomitas azules).
   if (changes.statuses && changes.statuses.length > 0) {
-    const statusObj = changes.statuses[0];
-    await prisma.whatsAppMessage.updateMany({
-      where: { messageId: statusObj.id },
-      data: { status: statusObj.status.toUpperCase() }
-    });
-    if (statusObj.status === 'failed') await reportFailedQuoteDelivery(statusObj).catch(e => console.error('Aviso de cotización fallida:', e));
-    return { type: 'status', data: statusObj };
+    const applied: { id: string; status: string }[] = [];
+    for (const statusObj of changes.statuses) {
+      const next = String(statusObj.status || '').toUpperCase();
+      const replaceable = statusesReplaceableBy(next);
+      if (!statusObj.id || replaceable.length === 0) continue;
+      const { count } = await prisma.whatsAppMessage.updateMany({
+        where: { messageId: statusObj.id, status: { in: replaceable } },
+        data: { status: next }
+      });
+      if (count > 0) applied.push({ id: statusObj.id, status: next });
+      if (next === 'FAILED') await reportFailedQuoteDelivery(statusObj).catch(e => console.error('Aviso de cotización fallida:', e));
+    }
+    return { type: 'status', data: applied };
   }
 
   if (!messages || messages.length === 0) return null;
@@ -441,7 +449,14 @@ export async function processIncomingMessage(entry: any) {
     mediaUrl = await downloadAndCompressMedia(msg.sticker.id);
     mimeType = msg.sticker.mime_type || 'image/webp';
     messageContent = '🎭 Sticker';
-  } else if (['image', 'document', 'audio', 'voice'].includes(msg.type)) {
+  } else if (msg.type === 'location') {
+    // Se guarda el nombre, la dirección y las coordenadas, con el enlace a Google Maps.
+    type = 'LOCATION';
+    ({ content: messageContent, mediaUrl } = buildLocationMessage(msg.location));
+  } else if (msg.type === 'contacts') {
+    type = 'CONTACT';
+    messageContent = buildContactsMessage(msg.contacts);
+  } else if (['image', 'document', 'audio', 'voice', 'video'].includes(msg.type)) {
     const mediaObj = msg[msg.type];
     type = msg.type.toUpperCase();
     if (type === 'VOICE') type = 'AUDIO'; // Normalizar
@@ -457,12 +472,9 @@ export async function processIncomingMessage(entry: any) {
     }
   }
 
-  // Tipos que no manejamos (video, ubicación, contacto, botones...): se deja un texto descriptivo para que el bot no reciba un mensaje vacío.
+  // Tipos que no manejamos (botones, encuestas...): se deja un texto descriptivo para que el bot no reciba un mensaje vacío.
   if (!messageContent && type === 'TEXT') {
-    if (msg.type === 'video') messageContent = '[El cliente envió un video]';
-    else if (msg.type === 'location') messageContent = `[El cliente compartió una ubicación${msg.location?.name ? `: ${msg.location.name}` : ''}]`;
-    else if (msg.type === 'contacts') messageContent = '[El cliente compartió un contacto]';
-    else if (msg.type === 'interactive') messageContent = msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title || '[El cliente respondió un botón]';
+    if (msg.type === 'interactive') messageContent = msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title || '[El cliente respondió un botón]';
     else if (msg.type === 'button') messageContent = msg.button?.text || '[El cliente respondió un botón]';
     else messageContent = `[El cliente envió un mensaje de tipo "${msg.type}" que no se puede mostrar]`;
   }
@@ -483,7 +495,7 @@ export async function processIncomingMessage(entry: any) {
 
   // Push a los admins: quién escribe y qué dice (el simulador y los propios admins no avisan).
   if (!isAdmin && !contact.archived && !contact.name?.includes('Simulador')) {
-    const label = { IMAGE: skipBot ? '' : '📷 Foto', AUDIO: '🎤 Audio', DOCUMENT: '📄 Documento' }[type as string];
+    const label = { IMAGE: skipBot ? '' : '📷 Foto', AUDIO: '🎤 Audio', DOCUMENT: '📄 Documento', VIDEO: '🎬 Video' }[type as string];
     const preview = messageContent.replace(/\s*\n\s*/g, ' ').slice(0, 160);
     const body = label ? (preview ? `${label}: ${preview}` : label) : preview || 'Nuevo mensaje';
     await sendPushToAdmins({
@@ -498,8 +510,7 @@ export async function processIncomingMessage(entry: any) {
   return { type: 'message', message: savedMessage, contact, skipBot, isAdmin, replyToId: (msg.context?.id as string | undefined) || null };
 }
 
-// Mensajes del cliente que disparan al bot (los stickers se guardan como IMAGE pero no lo disparan).
-const BOT_TRIGGER_TYPES = ['TEXT', 'IMAGE', 'AUDIO', 'DOCUMENT'];
+// Mensajes del cliente que disparan al bot: BOT_TRIGGER_TYPES (los stickers se guardan como IMAGE pero no lo disparan).
 
 // Herramientas del bot que solo consultan (no mandan nada ni cambian la BD): si la respuesta quedó
 // vieja porque el cliente escribió mientras se armaba, se puede tirar sin perder nada.
@@ -909,7 +920,7 @@ async function runAIAgentResponse(contactId: string) {
         && [SYSTEM_INSTRUCTION_PREFIX, SYSTEM_NOTE_PREFIX].some(p => msg.content?.startsWith(p));
       const role = msg.direction === 'INBOUND' || isSystemNote ? 'user' : 'model';
       // Fotos/audios sin texto llegan con content vacío; Gemini rechaza partes de texto vacías.
-      const text = msg.content || (msg.type === 'IMAGE' ? '[El cliente envió una imagen]' : msg.type === 'AUDIO' ? '[El cliente envió un audio]' : '');
+      const text = msg.content || (msg.type === 'IMAGE' ? '[El cliente envió una imagen]' : msg.type === 'AUDIO' ? '[El cliente envió un audio]' : msg.type === 'VIDEO' ? '[El cliente envió un video]' : '');
       if (!text) return;
       if (contents.length > 0 && contents[contents.length - 1].role === role) {
         contents[contents.length - 1].parts[0].text += `\n${text}`;

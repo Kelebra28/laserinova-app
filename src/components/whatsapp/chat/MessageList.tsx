@@ -9,6 +9,8 @@ import { CHAT_REACTIONS } from '@/constants/chat.constants';
 import { chatDayLabel } from '@/constants/formatters.constants';
 import { cn } from '@/lib/cn';
 import { mediaSrcOf, downloadHrefOf } from '@/lib/chat-media';
+import SharedLocationCard from './SharedLocationCard';
+import SharedContactCard from './SharedContactCard';
 
 type Message = any;
 
@@ -249,6 +251,10 @@ function MessageList({ messages, contactId, simulatorMode, onOpenImage, onReply,
                     </a>
                   </div>
                   </div>
+                ) : msg.type === 'LOCATION' ? (
+                  <SharedLocationCard content={msg.content} mapUrl={msg.mediaUrl?.startsWith('http') ? msg.mediaUrl : null} />
+                ) : msg.type === 'CONTACT' ? (
+                  <SharedContactCard content={msg.content} />
                 ) : msg.type === 'VIDEO' ? null : (
                   bodyText ? <p className="break-words whitespace-pre-wrap">{bodyText}<span className={cn("inline-block", alignRight ? "w-[6.2rem]" : "w-[4.6rem]")} /></p> : null
                 )}

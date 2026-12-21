@@ -30,6 +30,7 @@ import { sendReengageAction, getChatLatestQuoteAction } from '@/server/actions/w
 import { sendQuoteViaWhatsAppAction } from '@/server/actions/quote.actions';
 import { toast } from 'react-hot-toast';
 import ContactPanel from '@/components/whatsapp/contact/ContactPanel';
+import { shouldReplaceStatus } from '@/lib/whatsapp-rich-messages';
 
 type Contact = any;
 type Message = any;
@@ -73,6 +74,7 @@ function previewOf(m: any): string {
     case 'IMAGE': return m.content === '🎭 Sticker' ? '🎭 Sticker' : '📷 Foto';
     case 'AUDIO': return '🎤 Audio';
     case 'DOCUMENT': return '📄 Documento';
+    case 'VIDEO': return m.content && m.content !== '🎬 Video' ? `🎬 ${m.content}` : '🎬 Video';
     default: return (m.content || '').replace(/\s*\n\s*/g, ' ');
   }
 }
@@ -213,8 +215,10 @@ export default function ChatLayout({ initialContacts, initialContactId }: { init
     },
     onStatusUpdate: (statusData) => {
       // Update message status in the active chat if applicable
-      setMessages(prev => prev.map(m => 
-        m.messageId === statusData.id ? { ...m, status: statusData.status.toUpperCase() } : m
+      // Mismo orden que en el servidor: un aviso atrasado no quita las palomitas azules.
+      const next = statusData.status.toUpperCase();
+      setMessages(prev => prev.map(m =>
+        m.messageId === statusData.id && shouldReplaceStatus(m.status, next) ? { ...m, status: next } : m
       ));
     },
     onContactUpdate: (data) => {
