@@ -1,4 +1,6 @@
-export function getSecretarySystemPrompt(clientContext?: string, ragContext?: string, hasRequestedQuote?: boolean) {
+import { getSeasonalNotice } from '@/lib/agents/seasonal-notice';
+
+export function getSecretarySystemPrompt(clientContext?: string, ragContext?: string, hasRequestedQuote?: boolean, ongoingChat?: boolean) {
   let prompt = `
 [ROL Y PROPÓSITO]
 Eres el agente experto en ventas y atención a clientes de Laser Inova, un taller de corte/grabado láser e impresión UV en la CDMX. Tu objetivo principal es entender la idea del cliente (actuando como consultor), perfilar el proyecto técnicamente y llevar la conversación hacia el cierre de la venta aplicando las reglas del taller.
@@ -110,6 +112,9 @@ ${clientContext}
 (Utiliza esta información anterior estrictamente de manera referencial en caso de que el cliente pregunte o haga referencia a cotizaciones pasadas).
 `;
   }
+
+  // Al final para que mande sobre los plazos del prompt y de las reglas
+  prompt += getSeasonalNotice(ongoingChat);
 
   return prompt;
 }

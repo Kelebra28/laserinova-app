@@ -11,6 +11,7 @@ import { suggestionTag, type SuggestionDecision } from '@/server/services/quote-
 import { notificationEmitter } from '@/lib/notification-emitter';
 import { getSecretarySystemPrompt } from '@/lib/agents/secretary/prompt';
 import { getRelevantRules } from '@/lib/agents/secretary/knowledge-base';
+import { getSeasonalQuoteRequest, isSeasonalNoticeActive, ONGOING_CHAT_PERIOD } from '@/lib/agents/seasonal-notice';
 import { executeChalanEstimate } from '@/lib/agents/chalan';
 import { sendPushToAdmins } from '@/lib/push';
 import { BOT_TRIGGER_TYPES, buildContactsMessage, buildLocationMessage, statusesReplaceableBy } from '@/lib/whatsapp-rich-messages';
@@ -1053,7 +1054,12 @@ async function runAIAgentResponse(contactId: string) {
     // Visible en los logs de Vercel (console.warn no se elimina en producción): sirve para saber si una conducta viene de Pinecone.
     console.warn(`[RAG] Mensaje: "${lastUserMessage.slice(0, 80)}" | Reglas inyectadas: ${ragContext?.trim() ? ragContext.slice(0, 600) : '(ninguna)'}`);
 
-    const systemInstruction = getSecretarySystemPrompt(clientContext, ragContext, hasRequestedQuote);
+    // El aviso de inicio de trabajos solo va a chats nuevos: a los que ya veníamos atendiendo no se les anuncia.
+    const ongoingChat = isSeasonalNoticeActive() && (await prisma.whatsAppMessage.count({
+      where: { contactId: contact.id, direction: 'OUTBOUND', timestamp: ONGOING_CHAT_PERIOD },
+    })) > 0;
+
+    const systemInstruction = getSecretarySystemPrompt(clientContext, ragContext, hasRequestedQuote, ongoingChat);
 
     const model = genAI.getGenerativeModel({ 
       model: "gemini-3.5-flash",
@@ -1601,7 +1607,8 @@ async function runAIAgentResponse(contactId: string) {
           
           // 4. Respuesta al cliente. Se redacta con Gemini para que, si en el mismo mensaje venía
           // una duda, también la conteste (antes se perdía tras el texto fijo).
-          const quoteRequestedText = `¡Excelente! Ya capturé todos los detalles y se los pasé al taller. En un momento un asesor revisará la información y te enviará la cotización por este medio.`;
+          const seasonal = getSeasonalQuoteRequest(ongoingChat);
+          const quoteRequestedText = `¡Excelente! Ya capturé todos los detalles y se los pasé al taller. En un momento un asesor revisará la información y te enviará la cotización por este medio.${seasonal.fallback}`;
           responseText = quoteRequestedText;
           if (result.response.candidates && result.response.candidates[0].content) {
             contents.push(result.response.candidates[0].content);
@@ -1612,7 +1619,7 @@ async function runAIAgentResponse(contactId: string) {
                   name: 'notificar_solicitud_cotizacion',
                   response: {
                     solicitud_enviada: true,
-                    instruccion: 'Dile al cliente, en una o dos frases, que ya pasaste los detalles al taller y que un asesor revisará la información y le enviará la cotización por este medio. NO des precios ni tiempos. Si en su último mensaje además hizo una pregunta, contéstala brevemente con las reglas de negocio; si no sabes la respuesta, invoca avisar_duda_al_equipo. No menciones herramientas ni notificaciones.',
+                    instruccion: 'Dile al cliente, en una o dos frases, que ya pasaste los detalles al taller y que un asesor revisará la información y le enviará la cotización por este medio. NO des precios ni tiempos. Si en su último mensaje además hizo una pregunta, contéstala brevemente con las reglas de negocio; si no sabes la respuesta, invoca avisar_duda_al_equipo. No menciones herramientas ni notificaciones.' + seasonal.instruction,
                   },
                 },
               }],

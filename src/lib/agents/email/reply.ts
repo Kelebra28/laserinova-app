@@ -1,5 +1,6 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { getRelevantRules } from "@/lib/agents/secretary/knowledge-base";
+import { getSeasonalNotice } from "@/lib/agents/seasonal-notice";
 
 /**
  * Redactor de respuestas por correo. A diferencia del bot de WhatsApp (mensajes cortos y casuales), aquí se
@@ -38,7 +39,7 @@ function systemPrompt(rag: string) {
 ${CORE_RULES}
 REGLAS DEL NEGOCIO RELEVANTES PARA ESTE CORREO:
 ${rag || "(ninguna específica)"}
-
+${getSeasonalNotice()}
 CUÁNDO RESPONDER (action = "REPLY"): solicitudes de cotización, consultas de productos o servicios, seguimiento de pedidos, solicitudes de información de clientes o prospectos reales.
 CUÁNDO OMITIR (action = "SKIP"): spam, ventas en frío o ofertas de proveedores y agencias (SEO, equipos, software, marketing), boletines, alertas de seguridad, correos automáticos (no-reply, notificaciones de Google, WhatsApp, Facebook, etc.), y pruebas internas del sistema.
 
