@@ -4,6 +4,7 @@ import fs from "fs";
 import path from "path";
 import sharp from "sharp";
 import { NO_TOTAL_DISCLAIMER, NO_TOTAL_SUBTITLE } from "@/constants";
+import { getQuoteConsiderations } from "@/lib/quote-considerations";
 
 export async function generateQuotePDF(quoteOrQuotes: any | any[]): Promise<Buffer> {
   const doc = new jsPDF();
@@ -205,8 +206,7 @@ export async function generateQuotePDF(quoteOrQuotes: any | any[]): Promise<Buff
     doc.setFontSize(9);
     doc.setTextColor(0);
 
-    const rawConsiderations = quote.visibleConsiderations ||
-      "- Tiempo de entrega: de 4 a 5 días hábiles.\n- Formato de diseño: Se solicita que el cliente proporcione los diseños en formato vectorial (AI, CDR, SVG, PDF), o en alta resolución (JPG, PNG) si no es vectorial, para garantizar la calidad del grabado, corte e impresión.\n- 50% anticipo, 50% al programar envío o entrega.\n- El costo puede variar si hay cambios en medidas o diseño.\n- No incluye gastos de envío.\n- Vigencia de cotización 7 días.";
+    const rawConsiderations = getQuoteConsiderations(quote);
 
     const considerationsLines = [
       "- Consideraciones:",

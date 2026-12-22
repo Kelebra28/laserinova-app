@@ -15,6 +15,7 @@ import { SendQuoteWhatsAppButton } from "@/components/quotes/SendQuoteWhatsAppBu
 import { QuoteNoticeButton } from "@/components/quotes/QuoteNoticeButton";
 import SurveyLinkButton from "@/components/quotes/SurveyLinkButton";
 import { getQuoteDetailService, getActiveClientsService } from "@/server/services/quote.service";
+import { getQuoteConsiderations } from "@/lib/quote-considerations";
 
 import { 
   QUOTE_STATUS_LABELS, 
@@ -35,8 +36,6 @@ export default async function QuoteDetailPage(props: { params: Promise<{ id: str
 
   const { quote, versions } = data;
   const clients = await getActiveClientsService();
-
-  const defaultConsiderations = "- Tiempo de entrega: de 4 a 5 días hábiles.\n- Formato de diseño: Se solicita que el cliente proporcione los diseños en formato vectorial (AI, CDR, SVG, PDF), o en alta resolución (JPG, PNG) si no es vectorial, para garantizar la calidad del grabado, corte e impresión.\n- 50% anticipo, 50% al programar envío o entrega.\n- El costo puede variar si hay cambios en medidas o diseño.\n- No incluye gastos de envío.\n- Vigencia de cotización 7 días.";
 
   const isCancelled = quote.status === "CANCELLED" || quote.status === "REJECTED";
   const effectiveRealUtility = isCancelled ? 0 : (quote.realUtilityTotal || 0);
@@ -257,7 +256,7 @@ export default async function QuoteDetailPage(props: { params: Promise<{ id: str
               <textarea
                 key={quote.visibleConsiderations ?? "default"}
                 name="visibleConsiderations"
-                defaultValue={quote.visibleConsiderations || defaultConsiderations}
+                defaultValue={getQuoteConsiderations(quote)}
                 rows={5}
                 className="w-full text-xs font-mono p-4 bg-gray-50 border border-gray-100 rounded-xl focus:ring-2 focus:ring-gray-900 focus:bg-white transition-all outline-none"
                 placeholder="Escribe las consideraciones que aparecerán en el PDF..."
